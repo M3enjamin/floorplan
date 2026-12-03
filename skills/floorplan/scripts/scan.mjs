@@ -20,6 +20,7 @@ import { resolveRoutes, matchCalls, matchWayfinder, inertiaLinks } from './lib/r
 import { nuxtAutoImports } from './lib/nuxt.mjs';
 import { serverlessRoutes } from './lib/serverless.mjs';
 import { edgeFunctionRoutes } from './lib/supabase-functions.mjs';
+import { openapiRoutes } from './lib/openapi.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 const unattended = unattendedMode(args);
@@ -185,6 +186,12 @@ const routes = resolveRoutes(files);
 // Serverless Framework: endpoints declared in serverless.yml, placed in the file that answers them (lib/serverless.mjs)
 const serverless = serverlessRoutes(files, (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return ''; } });
 routes.push(...serverless.routes);
+// OpenAPI contract-first servers: endpoints declared in a spec, placed on the method that implements them (lib/openapi.mjs)
+const openapi = openapiRoutes(files, (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return ''; } });
+{
+  const known = new Set(routes.map((r) => `${r.method}|${r.path}`));
+  routes.push(...openapi.routes.filter((r) => !known.has(`${r.method}|${r.path}`)));
+}
 // Supabase Edge Functions: each one's address under /functions/v1 (lib/supabase-functions.mjs)
 const edge = edgeFunctionRoutes(files, routes, (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return ''; } });
 const http = matchCalls(files, routes);
@@ -371,6 +378,17 @@ if (fbRoutes.length || triggers.length) {
 if (edge.functions.length) {
   const n = edge.functions.reduce((a, x) => a + x.routes, 0);
   line(`SUPABASE EDGE FUNCTIONS  ${edge.functions.length} function(s), ${n} endpoint(s) under /functions/v1: ${edge.functions.slice(0, 8).map((x) => x.name).join(', ')}${edge.functions.length > 8 ? ' …' : ''}`);
+  line();
+}
+
+if (openapi.specs.length) {
+  const placed = openapi.specs.filter((x) => x.placed);
+  line(`OPENAPI  ${openapi.routes.length} endpoints from ${placed.length} spec(s) implemented here (${placed.slice(0, 4).map((x) => x.path).join(', ')}${placed.length > 4 ? ' …' : ''})`);
+  if (openapi.unimplemented.length) {
+    const bySpec = new Map();
+    for (const u of openapi.unimplemented) bySpec.set(u.spec, (bySpec.get(u.spec) || 0) + 1);
+    line(`  ${openapi.unimplemented.length} operation(s) nothing here implements, often the spec of a service this code calls: ${[...bySpec].slice(0, 5).map(([p, n]) => `${p} (${n})`).join(', ')}${bySpec.size > 5 ? ' …' : ''}`);
+  }
   line();
 }
 
