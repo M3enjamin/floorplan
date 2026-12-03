@@ -1916,6 +1916,16 @@ export function buildHealth({ graph, scan, arch, root }) {
     if (SIGNATURE_CHECK.test(body)) rec.signed = true;
     routeFinding.set(`${r.file}|${r.line}|${r.method}|${r.path}`, rec);
   }
+  // Spring Security: the rule the scan read for each endpoint from the SecurityFilterChains (lib/spring-security.mjs).
+  // permitAll leaves it open (judged below like any open endpoint), denyAll closes it, the rest checks the caller.
+  for (const r of scan.routes || []) {
+    if (!r.spring) continue;
+    const rec = { k: 'route', line: r.line, method: r.method, fn: r.handler || null };
+    if (r.spring.rule === 'nobody') rec.quiet = true;
+    else if (r.spring.rule === 'signed-in') Object.assign(rec, { guard: 'authenticated()', via: 'spring-security' });
+    else if (r.spring.rule === 'roles') Object.assign(rec, { guard: r.spring.roles.length ? `hasAnyRole(${r.spring.roles.join(', ')})` : 'a role check', via: 'spring-security' });
+    routeFinding.set(`${r.file}|${r.line}|${r.method}|${r.path}`, rec);
+  }
   const published = new Map(); // repo -> addresses it lists for crawlers and AI tools
   for (const f of scan.files) {
     if (!LISTING_FILE.test(f.path) || TEST_FILE.test(f.path) || EXAMPLE_FILE.test(f.path)) continue;
@@ -2018,6 +2028,44 @@ export function buildHealth({ graph, scan, arch, root }) {
     const entry = { i, r, fnd, write: !['GET', 'ANY'].includes(r.m), webhook };
     if (fnd.misplaced) pr.misplaced.push(entry); else pr.open.push(entry);
   });
+  {
+    const springOf = new Map((scan.routes || []).filter((r) => r.spring).map((r) => [`${r.file}|${r.method}|${r.path}`, r.spring]));
+    const byFile = new Map();
+    graph.routes.forEach((r, i) => {
+      const s = springOf.get(`${r.f}|${r.m}|${r.p}`);
+      if (!s || TEST_FILE.test(r.f)) return;
+      if (!byFile.has(r.f)) byFile.set(r.f, []);
+      byFile.get(r.f).push({ i, r, s });
+    });
+    const weaker = [];
+    for (const [file, list] of byFile) {
+      const strict = list.filter((e) => e.s.rule === 'roles' && e.s.roles.length);
+      const loose = list.filter((e) => e.s.rule === 'signed-in');
+      // a handful that only ask for a login, among more neighbours that each ask for a role: likely forgotten
+      if (strict.length < 2 || !loose.length || loose.length >= strict.length) continue;
+      const roles = [...new Set(strict.flatMap((e) => e.s.roles))];
+      const name = file.split('/').pop().replace(/\.\w+$/, '');
+      for (const e of loose) weaker.push({ ...e, file, name, roles, others: strict.length });
+    }
+    if (weaker.length) {
+      const write = weaker.some((e) => !['GET', 'HEAD', 'OPTIONS'].includes(e.r.m));
+      const ruleAt = (e) => `${e.s.file.split('/').pop()}:${e.s.line}`;
+      issues.push({
+        id: 'weaker-endpoint', kind: 'weaker-endpoint', severity: write ? 'high' : 'medium',
+        title: weaker.length === 1 ? 'An endpoint is less protected than the others beside it' : `${weaker.length} endpoints are less protected than the others beside them`,
+        detail: `Any signed-in user can call ${weaker.length === 1 ? 'this endpoint' : 'these endpoints'}, while the other endpoints of the same controller are limited to some roles. That's often a rule that was forgotten, or an address the security rules don't cover (a path that looks like a covered one but isn't under it), so the request falls through to a broader rule.`,
+        items: weaker.slice(0, 24).map((e) => 'r:' + e.i),
+        notes: Object.fromEntries(weaker.slice(0, 24).map((e) => ['r:' + e.i, `Any signed-in user (rule at ${ruleAt(e)}); the ${e.others} other endpoints of ${e.name} need ${e.roles.join(' or ')}`])),
+        locations: weaker.flatMap((e) => [{ file: e.r.f, line: e.r.l }, { file: e.s.file, line: e.s.line }]),
+        fix: [
+          'Security review: in each controller below, every endpoint requires a role except these, which any signed-in user can call:',
+          ...weaker.map((e) => `- ${e.r.m} ${e.r.p} — ${e.r.f}:${e.r.l}${e.r.h ? ` (${e.r.h})` : ''}: the rule that applies is at ${e.s.file}:${e.s.line}; the other endpoints of ${e.name} need ${e.roles.join(' or ')}`),
+          '',
+          'For each one, tell me whether it is meant to be open to any signed-in user (and why), or whether a rule is missing or its address is not covered by the security matcher. Propose the smallest change for the ones that are not meant to be open, show it, and wait for my OK before changing code.',
+        ].join('\n'),
+      });
+    }
+  }
   for (const [repo, pr] of perRepo) {
     const repoName = repo === '.' ? '' : repo; // a single repo at the root has no name to show
     const top = (m) => m && [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];

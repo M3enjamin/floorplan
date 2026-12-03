@@ -21,6 +21,7 @@ import { nuxtAutoImports } from './lib/nuxt.mjs';
 import { serverlessRoutes } from './lib/serverless.mjs';
 import { edgeFunctionRoutes } from './lib/supabase-functions.mjs';
 import { openapiRoutes } from './lib/openapi.mjs';
+import { springAccess } from './lib/spring-security.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 const unattended = unattendedMode(args);
@@ -192,6 +193,8 @@ const openapi = openapiRoutes(files, (p) => { try { return fs.readFileSync(path.
   const known = new Set(routes.map((r) => `${r.method}|${r.path}`));
   routes.push(...openapi.routes.filter((r) => !known.has(`${r.method}|${r.path}`)));
 }
+// Spring Security: who may call each Spring endpoint, from its SecurityFilterChains (lib/spring-security.mjs)
+const spring = springAccess(files, (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return ''; } }, routes);
 // Supabase Edge Functions: each one's address under /functions/v1 (lib/supabase-functions.mjs)
 const edge = edgeFunctionRoutes(files, routes, (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return ''; } });
 const http = matchCalls(files, routes);
@@ -378,6 +381,12 @@ if (fbRoutes.length || triggers.length) {
 if (edge.functions.length) {
   const n = edge.functions.reduce((a, x) => a + x.routes, 0);
   line(`SUPABASE EDGE FUNCTIONS  ${edge.functions.length} function(s), ${n} endpoint(s) under /functions/v1: ${edge.functions.slice(0, 8).map((x) => x.name).join(', ')}${edge.functions.length > 8 ? ' …' : ''}`);
+  line();
+}
+
+if (spring.chains.length) {
+  const c = spring.counts;
+  line(`SPRING SECURITY  ${spring.chains.length} filter chain(s): ${c.public} endpoint(s) open to anyone, ${c['signed-in']} for any signed-in user, ${c.roles} for some roles, ${c.nobody} closed to everyone${c.unclaimed ? `, ${c.unclaimed} no chain or rule could be read for` : ''}`);
   line();
 }
 

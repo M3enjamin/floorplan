@@ -163,6 +163,7 @@ It writes `floorplan/<project>-map.html` unless given a file. `--include` defaul
   - Stripe webhooks that act on events without checking Stripe's signature;
   - CORS that allows every website (worth fixing when credentials go along);
   - endpoints that let anyone change or read data without signing in (including a sign-in check placed above the route line);
+  - Spring endpoints any signed-in user can call while the others of the same controller each need a role (from the SecurityFilterChains);
   - files nothing uses;
   - files over ~1,000 lines, which AI struggles to edit safely.
 
