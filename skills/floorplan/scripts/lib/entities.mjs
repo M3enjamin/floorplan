@@ -64,7 +64,7 @@ export function loadEntities({ file, filesOnMap, warn, scrub }) {
     const from = str(r?.from?.entity);
     const to = str(r?.to?.entity);
     const external = str(r?.to?.external);
-    const bad = !byId.has(from) ? from : (!external && !byId.has(to) ? to : null);
+    const bad = !byId.has(from) ? from : (to || !external) && !byId.has(to) ? to : null;
     if (bad !== null) { warn(`${F}: relation ${i} points at an unknown entity "${bad}" and was left out.`); return; }
     relations.push({
       from: { entity: from, columns: strList(r.from.columns) },
@@ -79,6 +79,11 @@ export function loadEntities({ file, filesOnMap, warn, scrub }) {
   scrub(out, ['title'], F, '');
   groups.forEach((g, i) => scrub(g, ['label', 'summary'], F, `groups[${i}]`));
   entities.forEach((e) => scrub(e, ['label', 'summary', 'notes'], F, `entities["${e.id}"]`));
-  relations.forEach((r, i) => scrub(r, ['note'], F, `relations[${i}]`));
+  entities.forEach((e) => e.stats.forEach((st, j) => scrub(st, ['label', 'value'], F, `entities["${e.id}"].stats[${j}]`)));
+  relations.forEach((r, i) => {
+    scrub(r, ['note'], F, `relations[${i}]`);
+    scrub(r.to, ['external'], F, `relations[${i}].to`);
+    r.stats.forEach((st, j) => scrub(st, ['label', 'value'], F, `relations[${i}].stats[${j}]`));
+  });
   return out;
 }

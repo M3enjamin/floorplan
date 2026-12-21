@@ -148,10 +148,10 @@ The map has a floating Ask bar. The user types a question, and the agent answers
 When the user wants to send the map to someone (a teammate, a client, someone without Claude or Codex), export it. An export is the same single HTML file without the Ask bar, prompts for Claude or Codex, editor links, this machine's folder path or git remotes. The map's **Export** button does this from the browser; from here, run:
 
 ```
-node floorplan/serve.mjs --export [<file>] [--include flows,notes,recent,health]
+node floorplan/serve.mjs --export [<file>] [--include flows,notes,recent,health,tables]
 ```
 
-It writes `floorplan/<project>-map.html` unless given a file. `--include` defaults to `flows,notes` (flows and the tour, notes pinned to files); `recent` adds recent work and `health` adds the health check, or the design review on a blueprint. Leave health out unless the user asks for it, and if they do, say that it lists the endpoints anyone can use and where secrets sit in the code (never their values), so they should only send it to people they trust. Any export shows how the app fits together (every part, file and endpoint, with names and descriptions), but not the source code.
+It writes `floorplan/<project>-map.html` unless given a file. `--include` defaults to `flows,notes` (flows and the tour, notes pinned to files); `recent` adds recent work, `health` adds the health check (or the design review on a blueprint), and `tables` adds the Data view's database tables when the project has a `floorplan/entities.json`. Leave health out unless the user asks for it, and if they do, say that it lists the endpoints anyone can use and where secrets sit in the code (never their values), so they should only send it to people they trust. Any export shows how the app fits together (every part, file and endpoint, with names and descriptions), but not the source code.
 
 ### What else the map gives them (automatic)
 

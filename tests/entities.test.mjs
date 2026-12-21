@@ -116,3 +116,22 @@ test('the page carries the data view and its data', () => {
   assert.ok(html.includes('/* ui/35-data.js */'));
   assert.ok(html.includes('"schema":"floorplan/entities@1"') || html.includes('Shop database'));
 });
+
+test('a relation to an unknown entity is dropped even when it also names an external target', () => {
+  const d = doc();
+  d.relations.push({ from: { entity: 'SALES.ORDER' }, to: { entity: 'GONE.X', external: 'Store API' }, kind: 'logical' });
+  const { g, out } = buildWith(d);
+  assert.ok(!g.entities.relations.some((r) => r.to.entity === 'GONE.X'));
+  assert.match(out, /relation .* unknown entity "GONE.X"/);
+});
+
+test('secrets in stats and outside targets are masked too', () => {
+  const d = doc();
+  const secret = `DB_PASSWORD = "${FAKE_PASSWORD}"`;
+  d.entities[0].stats = [{ label: 'Connection', value: secret }];
+  d.relations[0].stats = [{ label: 'Source', value: secret }];
+  d.relations.push({ from: { entity: 'SALES.ORDER' }, to: { external: `Store API, ${secret}` }, kind: 'logical' });
+  const { g } = buildWith(d);
+  assert.equal(g.entities.relations.length, 4);
+  assert.ok(!fs.readFileSync(path.join(root, 'floorplan', 'graph.json'), 'utf8').includes(FAKE_PASSWORD));
+});

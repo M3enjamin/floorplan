@@ -456,17 +456,29 @@ ${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" dat
   }
   window.addEventListener('popstate', () => { const t = readHash(); if (t) openData(t, { push: false }); else closeData({ push: false }); });
 
-  // while the view is open, keys belong to it, not to the map underneath
+  // while the view is open, its keys come first: the map underneath must not move. Browser shortcuts (with ⌘, Ctrl
+  // or Alt), Enter on a focused button and the map's own dialogs keep working.
   window.addEventListener('keydown', (ev) => {
     if (!isOpen()) return;
     const typing = ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA';
-    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (typing) ev.target.blur(); else back(); return; }
-    if (typing) return;
+    // the map's search lands on the map, so going there closes the view first
+    if ((ev.key === '/' && !typing && !ev.metaKey && !ev.ctrlKey) || (ev.key === 'k' && (ev.metaKey || ev.ctrlKey))) { closeData(); return; }
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const dialog = document.querySelector('#palette.open, #modal.open');
+    const ours = ev.target === document.body || root.contains(ev.target) || document.getElementById('panel')?.contains(ev.target);
+    if (ev.key === 'Escape') {
+      if (dialog || !ours) return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (typing) ev.target.blur(); else back();
+      return;
+    }
+    if (typing || dialog) return;
+    const free = ev.target === document.body || svg.contains(ev.target); // not on a button or a link
     if (ev.key === 'f' || ev.key === 'F') fit();
     else if (ev.key === '=' || ev.key === '+') zoomAt(1.2);
     else if (ev.key === '-') zoomAt(0.83);
     else if (ev.key === 'Backspace') back();
-    else if (ev.key !== 'Enter' && !ev.key.startsWith('Arrow')) return; // the rest (P for details, / for search) still reach the map
+    else if (!free || (ev.key !== 'Enter' && !ev.key.startsWith('Arrow'))) return; // the rest (P for details) still reaches the map
     ev.preventDefault(); ev.stopPropagation();
   }, true);
 

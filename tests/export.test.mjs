@@ -29,6 +29,7 @@ before(async () => {
     annotations: [{ path: 'shop-api/config.js', note: 'Moving to the secrets manager next sprint.' }],
     flows: [{ id: 'refund', title: 'Refund', description: 'A customer asks for a refund.', steps: [{ node: 'web', note: 'The website asks.' }, { node: 'api', note: 'The server refunds.' }] }],
   });
+  writeJson(path.join(root, 'floorplan', 'entities.json'), { schema: 'floorplan/entities@1', entities: [{ id: 'SALES.ORDER', label: 'ORDER' }], relations: [] });
   writeJson(path.join(root, 'floorplan', 'recent-work.json'), { tasks: [{ title: 'Refunds', summary: 'Added refunds.', items: [{ ref: 'shop-api/routes/orders.js', change: 'changed', note: 'Refund endpoint.' }] }] });
   run('scan.mjs', root);
   run('build.mjs', root, '--no-claude-md');
@@ -68,6 +69,7 @@ test('by default the export keeps flows and notes, and leaves out health, recent
   assert.deepEqual(g.meta.exported.include, ['flows', 'notes']);
   assert.equal(g.health, undefined);
   assert.equal(g.recent, undefined);
+  assert.equal(g.entities, undefined, 'database tables stay out unless asked for');
   assert.equal(g.flows.length, 1);
   assert.ok(g.files.some((f) => f.note));
   assert.equal(g.meta.root, null);
@@ -131,4 +133,12 @@ test('the Export button downloads the copy, with flows requested since the last 
   assert.ok(g.files.every((f) => !('note' in f)), 'notes weren’t ticked');
   assert.equal(g.recent, undefined);
   assert.ok(g.health);
+});
+
+test('database tables go in only when asked for', () => {
+  const { html, out } = exportCli(path.join(root, 'tables.html'), '--include', 'flows,tables');
+  const g = dataOf(html);
+  assert.deepEqual(g.meta.exported.include, ['flows', 'tables']);
+  assert.equal(g.entities.entities[0].id, 'SALES.ORDER');
+  assert.match(out, /database tables/);
 });

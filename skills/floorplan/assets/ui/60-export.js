@@ -35,6 +35,7 @@
     PLAN
       ? { id: 'health', label: 'Design review', hint: 'The decisions the plan still leaves open.', on: false, has: !!G.health?.issues?.length }
       : { id: 'health', label: 'Health check', hint: 'Lists the endpoints anyone can use and where secrets sit in the code (never their values). Only include it for people you trust.', on: false, warn: true, has: !!G.health?.issues?.length },
+    { id: 'tables', label: 'Database tables', hint: 'The Data view: every table, column and link, with the row counts the project gave. Only include it for people you trust.', on: false, warn: true, has: !!G.entities?.entities?.length },
   ].filter((p) => p.has);
 
   async function download(el, close) {
