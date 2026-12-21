@@ -16,6 +16,7 @@ import { buildHealth, withDismissed, dismissalFor, maskSecrets } from './lib/hea
 import { scriptJson, scriptCode, withPolicy, editorTemplate } from '../assets/page-safety.mjs';
 import { buildPlanHealth } from './lib/blueprint.mjs';
 import { buildScreens } from './lib/screens.mjs';
+import { loadEntities } from './lib/entities.mjs';
 import { writeClaudeMd } from './lib/claudemd.mjs';
 import { detectAgent } from './lib/agent.mjs';
 
@@ -604,6 +605,11 @@ const graph = {
 // a blueprint has no code to check, so its Health is a design review of the plan (computed after screens)
 if (!scan.blueprint) try { graph.health = buildHealth({ graph, scan, arch, root }); } catch (e) { warn(`health check failed: ${e.message}`); graph.health = { issues: [] }; }
 try { graph.screens = buildScreens({ graph, scan, arch, root }); } catch (e) { warn(`screen detection failed: ${e.message}`); graph.screens = []; }
+// a project's database tables, from floorplan/entities.json when it has one (the report is already written, so
+// the warnings join it here, like health-dismissed.json's below)
+const entities = loadEntities({ file: path.join(outDir, 'entities.json'), filesOnMap: new Set(graph.files.map((f) => f.p)), warn: (m) => { warn(m); report.push(`! ${m}`); }, scrub: scrubFields });
+if (entities) graph.entities = entities;
+for (const w of secretWarnings()) { warn(w); report.push(`! ${w}`); }
 if (scan.blueprint) try { graph.health = buildPlanHealth({ graph, scan }); } catch (e) { warn(`design review failed: ${e.message}`); graph.health = { issues: [] }; }
 // issues people marked "not a problem" on the map (saved by serve.mjs) stay listed, set apart, and leave the counts
 const dismissedFile = path.join(outDir, 'health-dismissed.json');

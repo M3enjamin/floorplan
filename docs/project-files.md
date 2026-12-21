@@ -13,6 +13,7 @@ Floorplan writes to exactly two places in your project: the `floorplan/` folder,
 | `plan.json` | Blueprints only: the planned files, endpoints and screens, who may use each endpoint, the stack, assumptions and open questions. Names and descriptions live here instead of `descriptions/` | **Yes** |
 | `recent-work.json` | What was just worked on, and why. Replaced on every update | Rarely. The AI writes it |
 | `custom-flows.json` | Flows requested from the map | Only to delete one |
+| `entities.json` | Your database tables and how they link, for the **Data** view. Floorplan never creates it: your project writes it (see below) | **Yes**. You or a script of yours write it |
 | `health-dismissed.json` | Health issues you marked **Not a problem**, with your reasons | Only to undo one. **Show again** on the map does it too |
 | `serve.mjs` | Serves the map locally and answers questions through the Claude Code CLI or Codex | No |
 | `query.mjs` | Looks things up in the map from the command line; Claude and Codex use it too | No |
@@ -36,6 +37,74 @@ Or just ask Claude or Codex ("rename 'Main server' to 'Shop API' on the floorpla
 A blueprint is edited the same way, through `plan.json` and `architecture.json`, or from the map with the Ask bar's **Change** switch. The plan's format is in [`blueprint.md`](../skills/floorplan/references/blueprint.md).
 
 The full format is in [`skills/floorplan/references/schema.md`](../skills/floorplan/references/schema.md), and the style guide for names and descriptions is in [`writing-descriptions.md`](../skills/floorplan/references/writing-descriptions.md).
+
+### Database tables: `entities.json`
+
+When `floorplan/entities.json` exists, the build checks it and the map gets a **Data** button. It opens a view of
+your tables grouped by schema, the links between them with how many rows sit on each side, and the code that maps
+each table. Floorplan does not read your database or migrations: the file comes from you, often from a script
+that reads the schema. Without the file, nothing changes.
+
+```json
+{
+  "schema": "floorplan/entities@1",
+  "title": "Database",
+  "groups": [
+    { "id": "SALES", "label": "Sales", "summary": "Orders and invoices." }
+  ],
+  "entities": [
+    {
+      "id": "SALES.ORDER",
+      "group": "SALES",
+      "label": "ORDER",
+      "kind": "business",
+      "summary": "One customer order.",
+      "columns": [
+        { "name": "ID", "type": "BIGINT", "pk": true, "required": true, "generated": true },
+        { "name": "CUSTOMER_ID", "type": "BIGINT", "required": true }
+      ],
+      "uniques": [["CUSTOMER_ID", "NUMBER"]],
+      "stats": [{ "label": "Rows (prod)", "value": "450 070" }],
+      "notes": ["Parent of every order line."],
+      "code": ["backend/src/main/java/shop/OrderEntity.java"]
+    }
+  ],
+  "relations": [
+    {
+      "from": { "entity": "SALES.ORDER_LINE", "columns": ["ORDER_ID"] },
+      "to": { "entity": "SALES.ORDER", "columns": ["ID"] },
+      "kind": "fk",
+      "card": { "parents": "1", "children": "0..N" },
+      "stats": [{ "label": "Lines per order (prod)", "value": "3.2" }],
+      "note": ""
+    },
+    {
+      "from": { "entity": "SALES.ORDER", "columns": ["STORE_ID"] },
+      "to": { "external": "Store directory (outside API)" },
+      "kind": "logical",
+      "card": { "parents": "1", "children": "0..N" }
+    }
+  ]
+}
+```
+
+- Required: `schema`, each entity's `id`, and each relation's `from.entity` with either `to.entity` or
+  `to.external`. Everything else is optional.
+- An entity's `kind` is any word (`business`, `reference`, `technical`…); the view filters on it. Its `group` must
+  be one of `groups`, or it is shown under **Other**.
+- A relation's `kind`: `fk` (a foreign key the database checks, solid line), `logical` (only the code knows it,
+  dashed line) or `inheritance` (the row shares its parent's ID, hollow triangle at the parent).
+- `from` is always the child, the row that holds the link's columns; `to` is the parent.
+- `card.parents` is how many parent rows one child row has, drawn at the parent end. `card.children` is how many
+  child rows one parent row has, drawn at the child end. In the example, the line shows `1` next to ORDER and
+  `0..N` next to ORDER_LINE.
+- `to.external` points outside the database (an API, another base) and is drawn as a grey card.
+- `stats` are free label / value pairs, such as row counts per environment.
+- `code` lists repo-relative paths. A path on the map becomes a button to its file; any other is plain text, and
+  the build warns about it.
+
+A file the build cannot use (bad JSON, another schema) is skipped with a warning; a bad entry inside it (a
+duplicate id, a link to a table that is not listed) is left out with a warning. The map always builds.
 
 ## `CLAUDE.local.md`
 
