@@ -1,0 +1,95 @@
+{
+  "schema": "floorplan/entities@1",
+  "title": "Shop database",
+  "groups": [
+    { "id": "SALES", "label": "Sales", "summary": "Orders, their lines and the notes staff leave on them." },
+    { "id": "STOCK", "label": "Stock", "summary": "What the shop sells and where it is kept." }
+  ],
+  "entities": [
+    {
+      "id": "SALES.ORDER", "group": "SALES", "label": "ORDER", "kind": "business", "summary": "One customer order.",
+      "columns": [
+        { "name": "ID", "type": "BIGINT", "pk": true, "required": true, "generated": true },
+        { "name": "CUSTOMER_ID", "type": "BIGINT", "required": true },
+        { "name": "NUMBER", "type": "VARCHAR(20)", "required": true },
+        { "name": "STORE_ID", "type": "BIGINT" },
+        { "name": "STATUS_CODE", "type": "VARCHAR(10)", "required": true }
+      ],
+      "uniques": [["CUSTOMER_ID", "NUMBER"]],
+      "stats": [{ "label": "Rows (test)", "value": "1 200" }, { "label": "Rows (prod)", "value": "450 070" }],
+      "notes": ["Parent of every order line."],
+      "code": ["shop-api/routes/orders.js"]
+    },
+    {
+      "id": "SALES.ORDER_LINE", "group": "SALES", "label": "ORDER_LINE", "kind": "business", "summary": "One product in an order.",
+      "columns": [
+        { "name": "ID", "type": "BIGINT", "pk": true, "required": true, "generated": true },
+        { "name": "ORDER_ID", "type": "BIGINT", "required": true },
+        { "name": "ITEM_ID", "type": "BIGINT", "required": true },
+        { "name": "QUANTITY", "type": "INTEGER", "required": true }
+      ],
+      "stats": [{ "label": "Rows (test)", "value": "3 900" }, { "label": "Rows (prod)", "value": "1 440 224" }],
+      "code": ["shop-api/routes/orders.js"]
+    },
+    {
+      "id": "SALES.ORDER_NOTE", "group": "SALES", "label": "ORDER_NOTE", "kind": "business", "summary": "A note left by staff on an order.",
+      "columns": [
+        { "name": "ID", "type": "BIGINT", "pk": true, "required": true },
+        { "name": "ORDER_ID", "type": "BIGINT", "required": true },
+        { "name": "TEXT", "type": "VARCHAR(2000)" }
+      ],
+      "stats": [{ "label": "Rows (prod)", "value": "12 010" }],
+      "code": ["shop-api/routes/notes.js"]
+    },
+    {
+      "id": "SALES.GIFT_ORDER", "group": "SALES", "label": "GIFT_ORDER", "kind": "business", "summary": "An order sent as a gift: same ID as its order.",
+      "columns": [
+        { "name": "ID", "type": "BIGINT", "pk": true, "required": true },
+        { "name": "MESSAGE", "type": "VARCHAR(500)" }
+      ],
+      "stats": [{ "label": "Rows (prod)", "value": "8 300" }]
+    },
+    {
+      "id": "SALES.ORDER_STATUS", "group": "SALES", "label": "ORDER_STATUS", "kind": "reference", "summary": "The list of order statuses.",
+      "columns": [
+        { "name": "CODE", "type": "VARCHAR(10)", "pk": true, "required": true },
+        { "name": "LABEL", "type": "VARCHAR(100)", "required": true }
+      ],
+      "stats": [{ "label": "Rows (prod)", "value": "6" }]
+    },
+    {
+      "id": "SALES.AUDIT_LOG", "group": "SALES", "label": "AUDIT_LOG", "kind": "technical", "summary": "Who changed what, and when.",
+      "columns": [
+        { "name": "ID", "type": "BIGINT", "pk": true, "required": true, "generated": true },
+        { "name": "AT", "type": "TIMESTAMP", "required": true }
+      ],
+      "stats": [{ "label": "Rows (prod)", "value": "9 812 004" }]
+    },
+    {
+      "id": "STOCK.ITEM", "group": "STOCK", "label": "ITEM", "kind": "reference", "summary": "A product the shop sells.",
+      "columns": [
+        { "name": "ID", "type": "BIGINT", "pk": true, "required": true },
+        { "name": "SKU", "type": "VARCHAR(30)", "required": true, "unique": true },
+        { "name": "WAREHOUSE_ID", "type": "BIGINT", "required": true }
+      ],
+      "stats": [{ "label": "Rows (prod)", "value": "2 340" }]
+    },
+    {
+      "id": "STOCK.WAREHOUSE", "group": "STOCK", "label": "WAREHOUSE", "kind": "reference", "summary": "A place where items are kept.",
+      "columns": [
+        { "name": "ID", "type": "BIGINT", "pk": true, "required": true },
+        { "name": "NAME", "type": "VARCHAR(100)", "required": true }
+      ],
+      "stats": [{ "label": "Rows (prod)", "value": "4" }]
+    }
+  ],
+  "relations": [
+    { "from": { "entity": "SALES.ORDER_LINE", "columns": ["ORDER_ID"] }, "to": { "entity": "SALES.ORDER", "columns": ["ID"] }, "kind": "fk", "card": { "parents": "1", "children": "0..N" }, "stats": [{ "label": "Lines per order (prod)", "value": "3.2" }] },
+    { "from": { "entity": "SALES.ORDER_NOTE", "columns": ["ORDER_ID"] }, "to": { "entity": "SALES.ORDER", "columns": ["ID"] }, "kind": "fk", "card": { "parents": "1", "children": "0..N" } },
+    { "from": { "entity": "SALES.GIFT_ORDER", "columns": ["ID"] }, "to": { "entity": "SALES.ORDER", "columns": ["ID"] }, "kind": "inheritance", "card": { "parents": "1", "children": "0..1" }, "note": "A gift order is an order with a message." },
+    { "from": { "entity": "SALES.ORDER", "columns": ["STATUS_CODE"] }, "to": { "entity": "SALES.ORDER_STATUS", "columns": ["CODE"] }, "kind": "logical", "card": { "parents": "1", "children": "0..N" }, "note": "Checked by the code only." },
+    { "from": { "entity": "SALES.ORDER_LINE", "columns": ["ITEM_ID"] }, "to": { "entity": "STOCK.ITEM", "columns": ["ID"] }, "kind": "fk", "card": { "parents": "1", "children": "0..N" } },
+    { "from": { "entity": "STOCK.ITEM", "columns": ["WAREHOUSE_ID"] }, "to": { "entity": "STOCK.WAREHOUSE", "columns": ["ID"] }, "kind": "fk", "card": { "parents": "1", "children": "1..N" } },
+    { "from": { "entity": "SALES.ORDER", "columns": ["STORE_ID"] }, "to": { "external": "Store directory (outside API)" }, "kind": "logical", "card": { "parents": "0..1", "children": "0..N" } }
+  ]
+}

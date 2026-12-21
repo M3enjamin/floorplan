@@ -108,3 +108,11 @@ test('secrets in text fields are masked', () => {
   assert.match(g.entities.entities[0].summary, /DB_PASSWORD/);
   assert.ok(!fs.readFileSync(path.join(root, 'floorplan', 'graph.json'), 'utf8').includes(FAKE_PASSWORD));
 });
+
+test('the page carries the data view and its data', () => {
+  fs.copyFileSync(path.join(import.meta.dirname, 'fixtures', 'entities', 'entities.json'), entitiesFile());
+  run('build.mjs', root, '--no-claude-md');
+  const html = fs.readFileSync(path.join(root, 'floorplan', 'index.html'), 'utf8');
+  assert.ok(html.includes('/* ui/35-data.js */'));
+  assert.ok(html.includes('"schema":"floorplan/entities@1"') || html.includes('Shop database'));
+});
