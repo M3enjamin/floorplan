@@ -127,7 +127,10 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
     }
     vp.innerHTML = out;
     vp.querySelectorAll('.dv-node').forEach((g) => g.addEventListener('click', (ev) => { ev.stopPropagation(); if (!view.moved) onNode?.(g.dataset.id); }));
-    const xs = (laid.children || []).flatMap((n) => [n.x, n.x + n.width]), ys = (laid.children || []).flatMap((n) => [n.y, n.y + n.height]);
+    // the frame holds the cards and the lines (a wrapped layout routes some lines around the outside)
+    const pts = (laid.edges || []).flatMap((e) => (e.sections || []).flatMap((sec) => [sec.startPoint, ...(sec.bendPoints || []), sec.endPoint]));
+    const xs = [...(laid.children || []).flatMap((n) => [n.x, n.x + n.width]), ...pts.map((p) => p.x)];
+    const ys = [...(laid.children || []).flatMap((n) => [n.y, n.y + n.height]), ...pts.map((p) => p.y)];
     bounds = xs.length ? { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } : null;
   }
 
@@ -249,13 +252,19 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       ...(more ? [{ id: 'more', width: 180, height: 52 }] : []),
     ];
     const label = (id, text, end) => ({ id, text, width: textW(text), height: 14, layoutOptions: { 'elk.edgeLabels.placement': end } });
-    // edges run parent → child, so parents sit above their children; card.parents is drawn at the parent end
+    // edges run parent → child, so parents come first (above, or left in a big group); card.parents is drawn at the parent end
     // (the edge's tail) and card.children at the child end (its head)
     const edges = drawn.map((r) => ({
       id: 'r' + r.i, source: r.to || 'x:' + r.external, target: r.from,
       labels: [r.parents && label('p' + r.i, r.parents, 'TAIL'), r.children && label('c' + r.i, r.children, 'HEAD')].filter(Boolean),
     }));
-    const laid = await layout({ nodes, edges }, { 'elk.layered.spacing.nodeNodeBetweenLayers': '90', 'elk.spacing.nodeNode': '40' });
+    // a big group laid out top-down is one very wide row (a parent linked to 30 tables puts them side by side):
+    // there the layers run left to right, at most 6 tables each, and wrap into bands so the view stays about square
+    const big = nodes.length > 16 ? {
+      'elk.direction': 'RIGHT', 'elk.layered.layering.strategy': 'COFFMAN_GRAHAM', 'elk.layered.layering.coffmanGraham.layerBound': '6',
+      'elk.separateConnectedComponents': 'false', 'elk.layered.wrapping.strategy': 'MULTI_EDGE', 'elk.aspectRatio': '1.3',
+    } : {};
+    const laid = await layout({ nodes, edges }, { 'elk.layered.spacing.nodeNodeBetweenLayers': '90', 'elk.spacing.nodeNode': '40', ...big });
     laidNow = laid;
     const relOf = new Map(drawn.map((r) => [ 'r' + r.i, r ]));
     draw(vp, laid, {
