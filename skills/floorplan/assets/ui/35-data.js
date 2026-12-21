@@ -17,7 +17,8 @@
 #dv-svg.dragging { cursor: grabbing; }
 #dv-bar { position: absolute; top: calc(var(--hh, 64px) + 8px); left: 16px; right: 16px; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 16px; z-index: 2; flex-wrap: wrap; }
 body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
-#dv-bar .dv-crumbs { display: flex; align-items: center; gap: 4px; font-size: 14px; min-width: 0; flex: 1; }
+#dv-bar .dv-crumbs { display: flex; align-items: center; gap: 4px; font-size: 14px; min-width: 0; flex: 1 0 auto; white-space: nowrap; }
+#dv-bar .dv-tools { margin-left: auto; }
 #dv-bar .dv-crumbs button { border: 0; background: none; color: var(--text-2); font: inherit; padding: 4px 6px; border-radius: 8px; cursor: pointer; }
 #dv-bar .dv-crumbs button:hover { background: rgba(var(--ink), .07); color: var(--text); }
 #dv-bar .dv-crumbs b { font-weight: 600; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -57,6 +58,12 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
 #dv-legend { position: absolute; left: 160px; bottom: 16px; padding: 8px 12px; border-radius: 14px; z-index: 2; font-size: 12px; color: var(--text-2); display: none; gap: 4px 16px; flex-wrap: wrap; align-items: center; max-width: 620px; }
 #data-view.lv-group #dv-legend { display: flex; }
 .dv-lg { display: flex; align-items: center; gap: 6px; } .dv-lg svg { overflow: visible; } .dv-lg-n { color: var(--text-3); flex-basis: 100%; }
+.dv-cols { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dv-cols td { padding: 5px 4px; border-top: 1px solid var(--hair); vertical-align: top; }
+.dv-cols td.n { font-family: var(--mono); color: var(--text); word-break: break-all; }
+.dv-cols td.t { font-family: var(--mono); color: var(--text-3); white-space: nowrap; }
+.dv-mk { display: inline-block; font-size: 10.5px; padding: 1px 6px; margin: 0 3px 2px 0; border-radius: 999px; background: rgba(var(--ink), .07); color: var(--text-2); white-space: nowrap; }
+.dv-u { font-family: var(--mono); font-size: 12px; color: var(--text-2); padding: 3px 0; }
 `;
   document.head.appendChild(style);
 
@@ -322,6 +329,84 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
 <div class="dv-lg dv-lg-n">The number next to a table: how many of its rows go with one row at the other end.</div>`;
   root.appendChild(legend);
 
+  // ---------- details panel ----------
+  const KIND_DOT = { fk: 'var(--k-data)', logical: 'var(--k-queue)', inheritance: 'var(--k-call)' };
+  const statsBlock = (list) => (list.length ? `<div class="sec"><div class="stats">${list.slice(0, 6).map((s) => `<div><b>${h(s.value)}</b><span>${h(s.label)}</span></div>`).join('')}</div></div>` : '');
+  const sec = (title, body, count) => (body ? `<div class="sec"><h3>${h(title)}${count != null ? ` <span class="c">${count}</span>` : ''}</h3>${body}</div>` : '');
+
+  function linkRow(r, here) {
+    const label = (id) => model.byId.get(id)?.label || id;
+    const parent = r.to ? label(r.to) : r.external, child = label(r.from);
+    const other = r.from === here ? r.to : r.from; // null for an outside target
+    const cols = `${r.fromCols.join(', ') || '?'} → ${r.toCols.join(', ') || (r.to ? '?' : '')}`.replace(/ → $/, '');
+    const card = r.parents || r.children ? `${parent} ${r.parents || '?'} — ${r.children || '?'} ${child}` : '';
+    const extra = [cols, KIND_LABEL[r.kind] || r.kind, card].filter(Boolean).map((t) => `<div class="rp">${h(t)}</div>`).join('')
+      + r.stats.map((s) => `<div class="rd">${h(s.label)}: ${h(s.value)}</div>`).join('') + (r.note ? `<div class="rd">${h(r.note)}</div>` : '');
+    const name = other ? label(other) : r.external;
+    const grp = other && model.byId.get(other).group !== model.byId.get(here).group ? groupOf.get(model.byId.get(other).group)?.label : '';
+    return `<${other ? `a class="row" data-dv-e="${hk(other)}"` : 'div class="row" style="cursor:default"'}><span class="dot" style="background:${KIND_DOT[r.kind] || 'var(--text-4)'}"></span><span class="rt"><div class="rn" style="font-family:var(--mono);font-size:12.5px">${h(name)}</div>${extra}</span>${grp ? `<span class="rc">${h(grp)}</span>` : ''}</${other ? 'a' : 'div'}>`;
+  }
+
+  function showEntity(id) {
+    const e = model.byId.get(id);
+    if (!e) return;
+    const marks = (c) => [c.pk && 'PK', c.required && !c.pk && 'required', c.unique && 'unique', c.generated && 'generated'].filter(Boolean).map((m) => `<span class="dv-mk">${m}</span>`).join('');
+    const cols = e.columns.length ? `<table class="dv-cols">${e.columns.map((c) => `<tr><td class="n">${h(c.name)}</td><td class="t">${h(c.type)}</td><td>${marks(c)}</td></tr>`).join('')}</table>` : '';
+    const out = model.rels.filter((r) => r.from === id), inc = model.rels.filter((r) => r.to === id);
+    const html = `<div class="sec"><div class="ph"><span class="ico" style="--c:var(--n-data)">${SC.icon('data')}</span><span class="kindlabel">${h(['Table', e.kind, groupOf.get(e.group)?.label].filter(Boolean).join(' · '))}</span></div>
+<h2 class="pt" style="font-family:var(--mono)">${h(e.label)}</h2>${e.summary ? `<p class="pd">${h(e.summary)}</p>` : ''}</div>
+${statsBlock(e.stats)}
+${sec('Columns', cols, e.columns.length)}
+${sec('Unique together', e.uniques.map((u) => `<div class="dv-u">${u.map(h).join(' + ')}</div>`).join(''), e.uniques.length)}
+${sec('Notes', e.notes.map((n) => `<p class="pd">${h(n)}</p>`).join(''))}
+${sec('Points to', out.length ? `<div class="list">${out.map((r) => linkRow(r, id)).join('')}</div>` : '', out.length)}
+${sec('Pointed to by', inc.length ? `<div class="list">${inc.map((r) => linkRow(r, id)).join('')}</div>` : '', inc.length)}
+${sec('Code', e.code.length ? `<div class="list">${e.code.map((c) => c.onMap
+    ? `<a class="row" data-dv-f="${hk(c.path)}"><span class="dot" style="background:var(--n-file)"></span><span class="rt"><div class="rn">${h(SC.info('f:' + c.path)?.name || c.path.split('/').pop())}</div><div class="rp">${h(c.path)}</div></span><span class="rc">${SC.iconI('out')}</span></a>`
+    : `<div class="row" style="cursor:default"><span class="dot" style="background:var(--text-4)"></span><span class="rt"><div class="rp">${h(c.path)}</div><div class="rd">Not on the map</div></span></div>`).join('')}</div>` : '', e.code.length)}`;
+    SC.showPanel(html, bindPanel);
+  }
+
+  function showDatabase() {
+    const html = `<div class="sec"><div class="ph"><span class="ico" style="--c:var(--n-data)">${SC.icon('data')}</span><span class="kindlabel">Database</span></div><h2 class="pt">${h(E.title)}</h2></div>
+<div class="sec"><div class="stats"><div><b>${E.entities.length.toLocaleString()}</b><span>tables</span></div><div><b>${E.relations.length.toLocaleString()}</b><span>links</span></div><div><b>${model.groups.length}</b><span>groups</span></div></div></div>
+${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" data-dv-g="${hk(g.id)}"><span class="dot" style="background:var(--n-data)"></span><span class="rt"><div class="rn">${h(g.label)}</div>${g.summary ? `<div class="rd">${h(g.summary)}</div>` : ''}</span><span class="rc">${g.count}</span></a>`).join('')}</div>`, model.groups.length)}`;
+    SC.showPanel(html, bindPanel);
+  }
+
+  function bindPanel(el) {
+    if (!el) return;
+    const on = (sel, fn) => el.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); fn(b); }));
+    on('[data-dv-e]', (b) => openEntity(b.dataset.dvE));
+    on('[data-dv-g]', (b) => openData({ group: b.dataset.dvG }));
+    on('[data-dv-f]', (b) => goToCode(b.dataset.dvF));
+  }
+  function openEntity(id) {
+    const e = model.byId.get(id);
+    if (!e) return;
+    if (isOpen() && state.group === e.group && vp.querySelector(`.dv-node[data-id="${CSS.escape(id)}"]`)) { centerOn(id); selectEntity(id); }
+    else openData({ entity: id });
+  }
+  function goToCode(p) {
+    closeData();
+    const id = 'f:' + p;
+    SC.go(SC.parentOf(id) || 'root', { select: id });
+  }
+  onSelect = showEntity;
+
+  // from the code side: a file that maps a table lists it
+  const tablesOf = new Map();
+  for (const e of E.entities) for (const c of e.code) if (c.onMap) { if (!tablesOf.has(c.path)) tablesOf.set(c.path, []); tablesOf.get(c.path).push(e); }
+  SC.addPanelSection('item', (id) => {
+    if (typeof id !== 'string' || !id.startsWith('f:')) return null;
+    const list = tablesOf.get(id.slice(2));
+    if (!list) return null;
+    return {
+      html: `<div class="sec"><h3>Tables <span class="c">${list.length}</span></h3><div class="list">${list.map((e) => `<a class="row" data-dv-e="${hk(e.id)}"><span class="dot" style="background:var(--n-data)"></span><span class="rt"><div class="rn" style="font-family:var(--mono);font-size:12.5px">${h(e.label)}</div><div class="rd">${h(groupOf.get(e.group)?.label || e.group)}</div></span><span class="rc">${SC.iconI('data')}</span></a>`).join('')}</div></div>`,
+      bind: bindPanel,
+    };
+  });
+
   // ---------- opening, closing, Escape ----------
   let btn = null;
   const isOpen = () => root.classList.contains('open');
@@ -333,12 +418,14 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
     root.classList.toggle('lv-group', state.level === 'group');
     renderCrumbs();
     if (push) writeHash();
+    if (state.entity) showEntity(state.entity); else showDatabase();
     if (state.level === 'overview') { renderTools(); await renderOverview(); } else await renderGroup(state.group, state.entity);
   }
   function closeData({ push = true } = {}) {
     if (!isOpen()) return;
     root.classList.remove('open'); btn?.classList.remove('on');
     state.level = 'overview'; state.group = null; state.entity = null;
+    SC.closePanel();
     if (push) writeHash();
   }
   function back() { if (state.level === 'group') openData({}); else closeData(); }
