@@ -127,11 +127,11 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
     const pts = [s.startPoint, ...(s.bendPoints || []), s.endPoint];
     return 'M' + pts.map((p) => `${p.x},${p.y}`).join(' L');
   };
-  function draw(vp, laid, { nodeHtml, nodeClass = () => '', edgeClass = () => '', edgeAttrs = () => '', edgeTitle = () => '', edgeEnds = () => '', onNode }) {
+  function draw(vp, laid, { nodeHtml, nodeClass = () => '', edgeClass = () => '', edgeTitle = () => '', edgeEnds = () => '', onNode }) {
     let out = '';
     for (const e of laid.edges || []) {
       const tip = edgeTitle(e);
-      out += `<g class="dv-edge ${edgeClass(e)}" data-e="${hk(e.id)}">${tip ? `<title>${h(tip)}</title>` : ''}<path class="dv-hit" d="${pathOf(e)}"/><path d="${pathOf(e)}" ${edgeAttrs(e)}/>`;
+      out += `<g class="dv-edge ${edgeClass(e)}" data-e="${hk(e.id)}">${tip ? `<title>${h(tip)}</title>` : ''}<path class="dv-hit" d="${pathOf(e)}"/><path d="${pathOf(e)}"/>`;
       for (const l of e.labels || []) out += `<text class="dv-elabel" x="${l.x + l.width / 2}" y="${l.y + l.height - 3}" text-anchor="middle">${h(l.text)}</text>`;
       out += edgeEnds(e) + '</g>';
     }
@@ -153,7 +153,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   root.id = 'data-view';
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Database tables');
-  root.innerHTML = `<svg id="dv-svg"><defs><marker id="dv-tri" viewBox="0 0 12 12" refX="1" refY="6" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M1 1 11 6 1 11z" class="dv-tri-s"/></marker></defs><g id="dv-vp"></g></svg>
+  root.innerHTML = `<svg id="dv-svg"><g id="dv-vp"></g></svg>
 <div id="dv-bar" class="glass"><button class="btn icon" id="dv-back" title="Back (Escape)" aria-label="Back">${iconI('left')}</button><nav class="dv-crumbs"></nav><span class="dv-tools"></span><button class="btn icon" id="dv-close" title="Close the data view" aria-label="Close">${iconI('x')}</button></div>
 <div id="dv-zoom" class="glass"><button id="dv-zo" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="dv-fit" title="Fit (F)">${iconI('fit')}</button><button id="dv-zi" title="Zoom in (+)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
   stage.appendChild(root);
@@ -236,7 +236,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   let detail = B.detailOf(SC.store.get('data.detail', 'keys')); // how many columns the tables show
   // the columns that hold a link, and whether the database checks it
   const fkCols = new Map(E.entities.map((e) => [e.id, new Map()]));
-  for (const r of model.rels) for (const c of r.fromCols) { const m = fkCols.get(r.from); m.set(c, m.get(c) || r.kind !== 'logical'); }
+  for (const r of model.rels) for (const c of r.fromCols) { const m = fkCols.get(r.from); m.set(c, m.get(c) || r.kind === 'fk' || r.kind === 'inheritance'); }
   let laidNow = null;
 
   function relTitle(r) {
@@ -286,21 +286,21 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
         if (id === '#more') return `<div class="card dv-more"><div class="title">+${more} more in other groups</div></div>`;
         if (id.startsWith('x:')) return `<div class="card external dv-external"><div class="head"><div class="ico" style="--c:var(--n-external)">${SC.icon('external')}</div><div class="title">${h(id.slice(2))}</div></div></div>`;
         const e = model.byId.get(id.slice(2));
-        const { rows, hidden, head } = boxes.get(id), fks = fkCols.get(e.id);
-        const row = (c) => `<div class="dv-tr${c.pk ? ' pk' : ''}" style="height:${B.ROW}px" title="${hk([c.name, c.type].filter(Boolean).join(' '))}"><span class="n">${h(c.name)}</span><span class="t">${h(c.type)}</span><span class="m">${c.pk ? '<span>PK</span>' : ''}${fks.has(c.name) ? `<span class="fk${fks.get(c.name) ? '' : ' soft'}">FK</span>` : ''}</span></div>`;
+        const { rows, hidden, head, heights } = boxes.get(id), fks = fkCols.get(e.id);
+        const row = (c, i) => `<div class="dv-tr${c.pk ? ' pk' : ''}" style="height:${heights[i]}px" title="${hk([c.name, c.type].filter(Boolean).join(' '))}"><span class="n">${h(c.name)}</span><span class="t">${h(c.type)}</span><span class="m">${c.pk ? '<span>PK</span>' : ''}${fks.has(c.name) ? `<span class="fk${fks.get(c.name) ? '' : ' soft'}">FK</span>` : ''}</span></div>`;
         return `<div class="card dv-tbl${faded.has(e.id) ? ' dv-faded' : ''}"><div class="dv-th" style="height:${head}px">${faded.has(e.id) ? `<div class="dv-grp">${h(groupOf.get(e.group)?.label || e.group)}</div>` : ''}<div class="title mono" title="${hk(e.label)}">${h(e.label)}</div></div>${rows.map(row).join('')}${hidden ? `<div class="dv-tr rest" style="height:${B.ROW}px">+ ${plural(hidden, 'column')}</div>` : ''}</div>`;
       },
       nodeClass: (id) => (id === 'e:' + state.entity ? 'sel' : ''),
       edgeClass: (e) => 'dv-' + ({ fk: 'fk', logical: 'logical', inheritance: 'inherit' }[relOf.get(e.id)?.kind] || 'other'), // an unknown kind stays a plain grey line
-      edgeAttrs: (e) => (relOf.get(e.id)?.kind === 'inheritance' ? 'marker-start="url(#dv-tri)"' : ''),
       edgeTitle: (e) => relTitle(relOf.get(e.id)),
       // a crow's foot at each end; a count it has no sign for is written out. A subtype keeps its triangle alone
       edgeEnds: (e) => {
         const r = relOf.get(e.id), s = e.sections?.[0];
-        if (!s || r.kind === 'inheritance') return '';
+        if (!s) return '';
+        if (r.kind === 'inheritance') return `<path class="dv-foot" d="${B.triangle(s.startPoint.x, s.startPoint.y, 1)}"/>`;
         const end = (card, p, dir) => {
           const d = B.foot(card, p.x, p.y, dir);
-          return d ? `<path class="dv-foot" d="${d}"/>` : card ? `<text class="dv-elabel" x="${p.x + dir * 6}" y="${p.y - 5}" text-anchor="${dir > 0 ? 'start' : 'end'}">${h(card)}</text>` : '';
+          return d ? `<path class="dv-foot" d="${d}"/>` : card ? `<text class="dv-elabel" x="${p.x + dir * 6}" y="${p.y - 5}" text-anchor="${dir > 0 ? 'start' : 'end'}">${h(card.length > 8 ? card.slice(0, 7) + '…' : card)}</text>` : '';
         };
         return end(r.parents, s.startPoint, 1) + end(r.children, s.endPoint, -1);
       },

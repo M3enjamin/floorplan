@@ -100,7 +100,8 @@ that reads the schema. Without the file, nothing changes.
 - `from` is always the child, the row that holds the link's columns; `to` is the parent.
 - `card.parents` is how many parent rows one child row has, drawn at the parent end. `card.children` is how many
   child rows one parent row has, drawn at the child end. `1`, `0..1`, `0..N`, `1..N` and `N` are drawn as a crow's
-  foot; any other text is written out. In the example, the line shows "one" next to ORDER and "none or more" next to
+  foot; any other text is written out, shortened when it is long. An `inheritance` link shows only its triangle: its
+  counts are in the details. In the example, the line shows "one" next to ORDER and "none or more" next to
   ORDER_LINE.
 - A link meets the row of its first column. When `columns` is missing, or names a column the table does not list, it
   meets the table's name instead.

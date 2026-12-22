@@ -1,7 +1,7 @@
 // The Data view's table boxes, without any drawing: which columns a box shows, where each link meets its column,
 // the settings for the layout engine, and the crow's foot at the end of a link. 35-data.js draws from it.
 (() => {
-  const HEAD = 38, HEAD_FADED = 52, ROW = 26, FOOT = 20, MIN_WIDTH = 190, MAX_WIDTH = 400;
+  const HEAD = 38, HEAD_FADED = 52, ROW = 26, SIGN = 12, FOOT = 20, MIN_WIDTH = 190, MAX_WIDTH = 400;
 
   const detailOf = (v) => (v === 'all' || v === 'names' ? v : 'keys');
 
@@ -15,7 +15,7 @@
   }
 
   const widthOf = (label, rows) => {
-    const row = (c) => 28 + c.name.length * 7.3 + (c.type ? 12 + c.type.length * 6.7 : 0) + 52; // 52: the PK and FK marks
+    const row = (c) => 28 + c.name.length * 7.3 + 12 + c.type.length * 6.7 + 52; // 52: the PK and FK marks
     return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, 32 + label.length * 8.2, ...rows.map(row))));
   };
 
@@ -25,9 +25,9 @@
     for (const t of tables) {
       const { rows, hidden } = rowsOf(t.entity, detail, t.linked, t.faded);
       const head = t.faded ? HEAD_FADED : HEAD;
-      boxes.set(t.id, { rows, hidden, head, width: widthOf(t.entity.label, rows), height: head + (rows.length + (hidden ? 1 : 0)) * ROW });
+      boxes.set(t.id, { rows, hidden, head, heights: rows.map(() => ROW), width: widthOf(t.entity.label, rows), height: 0 });
     }
-    for (const o of others) boxes.set(o.id, { rows: [], hidden: 0, head: o.height, width: o.width, height: o.height });
+    for (const o of others) boxes.set(o.id, { rows: [], hidden: 0, head: o.height, heights: [], width: o.width, height: 0 });
     // parents point right and children take links on their left. Two links on one column share a port only when they
     // read the same there (kind and count); otherwise their crow's feet would sit on top of each other.
     const place = (id, side, column, look) => {
@@ -43,10 +43,16 @@
       sources: [place(l.to, 'EAST', l.toCol, `${l.kind} ${l.parents}`)],
       targets: [place(l.from, 'WEST', l.fromCol, `${l.kind} ${l.children}`)],
     }));
+    // a row, or a header, with many links that read differently grows to hold their signs one above the other
+    for (const { id, row, looks } of ports.values()) {
+      const b = boxes.get(id), need = looks.length * SIGN;
+      if (row < 0) b.head = Math.max(b.head, need); else b.heights[row] = Math.max(b.heights[row], need);
+    }
+    for (const b of boxes.values()) b.height = b.head + b.heights.reduce((sum, h) => sum + h, 0) + (b.hidden ? ROW : 0);
     for (const [id, b] of boxes) nodes.push({ id, width: b.width, height: b.height, ports: [], layoutOptions: { 'elk.portConstraints': 'FIXED_POS' } });
     const byId = new Map(nodes.map((n) => [n.id, n]));
     for (const { id, side, row, looks } of ports.values()) {
-      const b = boxes.get(id), top = row < 0 ? 0 : b.head + row * ROW, h = row < 0 ? b.head : ROW;
+      const b = boxes.get(id), top = row < 0 ? 0 : b.heights.slice(0, row).reduce((sum, x) => sum + x, b.head), h = row < 0 ? b.head : b.heights[row];
       looks.forEach((look, i) => byId.get(id).ports.push({
         id: JSON.stringify([id, side, row, look]), width: 0, height: 0,
         x: side === 'EAST' ? b.width : 0, y: top + (h * (i + 0.5)) / looks.length,
@@ -79,5 +85,8 @@
     }
   }
 
-  window.FloorplanBoxes = { ROW, FOOT, MAX_WIDTH, OPTIONS, detailOf, rowsOf, schema, foot };
+  /** The hollow triangle at the parent's end of a subtype's link. */
+  const triangle = (x, y, dir) => `M${x},${y}L${x + dir * 12},${y - 6}v12z`;
+
+  window.FloorplanBoxes = { ROW, FOOT, MAX_WIDTH, OPTIONS, detailOf, rowsOf, schema, foot, triangle };
 })();

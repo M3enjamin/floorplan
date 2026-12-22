@@ -26,7 +26,8 @@ const start = (e) => e.sections[0].startPoint, end = (e) => e.sections[0].endPoi
 function rowAt(r, id, p) {
   const y = p.y - r.at.get(id).y, box = r.s.boxes.get(id);
   if (y < box.head) return 'head';
-  return box.rows[Math.floor((y - box.head) / B.ROW)]?.name;
+  let bottom = box.head;
+  return box.rows.find((c, i) => y < (bottom += box.heights[i]))?.name;
 }
 
 test('each level of detail shows its columns', () => {
@@ -88,6 +89,25 @@ test('links that read differently leave one key at different heights; alike ones
   assert.equal(y('a'), y('c'));
   assert.notEqual(y('a'), y('b'));
   for (const id of ['a', 'b', 'c']) assert.equal(rowAt(r, 'ORDER', start(r.edges.get(id))), 'ID');
+});
+
+test('a column with many different links gets a taller row, so their signs never touch', async () => {
+  const kids = ['A', 'B', 'C', 'D'];
+  const tables = [table('ORDER', [col('ID', true), col('DAY')], { linked: new Set(['ID', 'DAY']) }), ...kids.map((n) => table(n, [col('ORDER_ID')], { linked: new Set(['ORDER_ID']) }))];
+  const looks = [['fk', '1'], ['fk', '0..1'], ['logical', '1'], ['logical', '0..1']];
+  for (const detail of ['keys', 'names']) {
+    const r = await lay(tables, looks.map(([kind, parents], i) => link('l' + i, kids[i], 'ORDER', 'ORDER_ID', { kind, parents })), detail);
+    const ys = looks.map((_, i) => start(r.edges.get('l' + i)).y).sort((a, b) => a - b);
+    for (let i = 1; i < 4; i++) assert.ok(ys[i] - ys[i - 1] >= 11, `${detail}: ${ys}`);
+    const box = r.s.boxes.get('ORDER');
+    assert.equal(box.height, box.head + box.heights.reduce((a, b) => a + b, 0));
+    for (let i = 0; i < 4; i++) assert.equal(rowAt(r, 'ORDER', start(r.edges.get('l' + i))), detail === 'keys' ? 'ID' : 'head');
+  }
+});
+
+test('the triangle of a subtype sits outside its parent’s box', () => {
+  assert.match(B.triangle(100, 50, 1), /^M100,50L112,/);
+  assert.match(B.triangle(100, 50, -1), /^M100,50L88,/);
 });
 
 test('a very long name does not make a very wide box', () => {
