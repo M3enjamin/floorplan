@@ -21,14 +21,10 @@
 :root[data-theme="light"] #data-view { --dv-c0: #1f77d0; --dv-c1: #d9480f; --dv-c2: #2b8a3e; --dv-c3: #9c36b5; --dv-c4: #c2255c; --dv-c5: #0c8599; --dv-c6: #a67c00; --dv-c7: #5f3dc4; --dv-c8: #6b4f2a; --dv-c9: #e03131; --dv-t0: #ffe3e3; --dv-t1: #d0ebff; --dv-t2: #d3f9d8; --dv-t3: #fff3bf; --dv-t4: #eebefa; --dv-t5: #c5f6fa; --dv-t6: #ffe8cc; --dv-t7: #dee2e6; --dv-t8: #e9d8a6; --dv-t9: #d8f5a2; --dv-t10: #fcc2d7; --dv-t11: #bac8ff; }
 #dv-svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; touch-action: none; }
 #dv-svg.dragging { cursor: grabbing; }
-#dv-bar { position: absolute; top: calc(var(--hh, 64px) + 8px); left: 16px; right: 16px; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 16px; z-index: 2; flex-wrap: wrap; }
+#dv-bar { position: absolute; top: calc(var(--hh, 64px) + 8px); left: 16px; right: 16px; display: flex; align-items: center; gap: 8px; min-height: 48px; box-sizing: border-box; padding: 6px 50px 6px 6px; border-radius: 16px; z-index: 3; flex-wrap: wrap; }
+#dv-close { position: absolute; top: 6px; right: 6px; } /* in its corner, on one line or two */
 body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
-#dv-bar .dv-crumbs { display: flex; align-items: center; gap: 4px; font-size: 14px; min-width: 0; flex: 1 0 auto; white-space: nowrap; }
-#dv-bar .dv-tools { margin-left: auto; }
-#dv-bar .dv-crumbs button { border: 0; background: none; color: var(--text-2); font: inherit; padding: 4px 6px; border-radius: 8px; cursor: pointer; }
-#dv-bar .dv-crumbs button:hover { background: rgba(var(--ink), .07); color: var(--text); }
-#dv-bar .dv-crumbs b { font-weight: 600; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#dv-bar .dv-crumbs .sep { color: var(--text-4); }
+#dv-bar .dv-title { font-size: 14px; font-weight: 600; padding: 4px 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #dv-zoom { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 2px; padding: 4px; border-radius: 14px; z-index: 2; }
 #dv-zoom button { width: 32px; height: 32px; border: 0; border-radius: 10px; background: none; color: var(--text-2); cursor: pointer; display: grid; place-items: center; }
 #dv-zoom button:hover { background: rgba(var(--ink), .07); color: var(--text); }
@@ -65,13 +61,29 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
 .dv-node .card.dv-more { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(var(--ink), .1); justify-content: center; }
 .dv-node .card.dv-more .title { font-size: 13px; color: var(--text-2); font-weight: 500; }
 .dv-node .card.dv-external .title { font-size: 13px; color: var(--text-2); }
-#dv-bar .dv-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.dv-chip { border: 0; height: 28px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12.5px; cursor: pointer; background: transparent; color: var(--text-3); box-shadow: inset 0 0 0 1px rgba(var(--ink), .12); }
-.dv-chip.on { background: rgba(var(--ink), .09); color: var(--text); box-shadow: none; }
-.dv-seg { display: flex; padding: 2px; margin: 0 4px; border-radius: 999px; background: rgba(var(--ink), .06); }
+#dv-bar .dv-tools { flex: 1 1 auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; } /* the search by the name, the settings on the right */
+.dv-set:first-of-type { margin-left: auto; }
+.dv-set + .dv-set::before { content: ''; width: 1px; height: 20px; margin-right: 10px; background: rgba(var(--ink), .16); }
+.dv-set { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); position: relative; }
+.dv-seg { display: flex; padding: 2px; border-radius: 999px; background: rgba(var(--ink), .06); }
 .dv-seg button { border: 0; height: 24px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12.5px; cursor: pointer; background: none; color: var(--text-3); }
 .dv-seg button.on { background: rgba(var(--ink), .12); color: var(--text); }
-.dv-q { width: 170px; height: 30px; border: 0; border-radius: 10px; padding: 0 10px; background: rgba(var(--ink), .06); color: var(--text); font: inherit; font-size: 13px; outline: none; margin-left: 4px; }
+.dv-seg button:not(.on):hover, .dv-pick:hover { color: var(--text); }
+.dv-seg button[data-l] { padding: 0 6px; display: grid; place-items: center; }
+.dv-pick { display: flex; align-items: center; gap: 4px; height: 28px; border: 0; padding: 0 8px; border-radius: 999px; font: inherit; font-size: 12.5px; cursor: pointer; background: none; color: var(--text-2); }
+.dv-pick:hover, .dv-pick[aria-expanded="true"] { background: rgba(var(--ink), .07); }
+.dv-pick.some { background: rgba(var(--ink), .12); color: var(--text); }
+#dv-bar .dv-pick svg.i { width: 12px; height: 12px; }
+.dv-menu { position: absolute; top: calc(100% + 10px); right: 0; min-width: 190px; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px rgba(var(--ink), .1), var(--shadow-lift); }
+.dv-menu[hidden] { display: none; }
+.dv-menu label { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+.dv-menu label:hover { background: rgba(var(--ink), .07); }
+.dv-menu input { margin: 0; accent-color: var(--text-2); }
+.dv-menu .c { margin-left: auto; color: var(--text-3); font-size: 12px; }
+.dv-find { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--text-2); cursor: pointer; }
+.dv-find:hover { background: rgba(var(--ink), .07); color: var(--text); }
+.dv-q[hidden], .dv-find[hidden] { display: none; }
+.dv-q { width: 180px; height: 30px; border: 0; border-radius: 10px; padding: 0 10px; background: rgba(var(--ink), .06); color: var(--text); font: inherit; font-size: 13px; outline: none; }
 .dv-q:focus { box-shadow: 0 0 0 1px rgba(var(--ink), .18); }
 .dv-q.miss { box-shadow: 0 0 0 1.5px var(--sev-high); }
 #dv-legend { position: absolute; left: 160px; bottom: 16px; padding: 8px 12px; border-radius: 14px; z-index: 2; font-size: 12px; color: var(--text-2); display: none; gap: 4px 16px; flex-wrap: wrap; align-items: center; max-width: 620px; }
@@ -165,7 +177,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Database tables');
   root.innerHTML = `<svg id="dv-svg"><g id="dv-vp"></g></svg>
-<div id="dv-bar" class="glass"><button class="btn icon" id="dv-back" title="Back (Escape)" aria-label="Back">${iconI('left')}</button><nav class="dv-crumbs"></nav><span class="dv-tools"></span><button class="btn icon" id="dv-close" title="Close the data view" aria-label="Close">${iconI('x')}</button></div>
+<div id="dv-bar" class="glass"><button class="btn icon" id="dv-back" title="All groups (Escape)" aria-label="All groups">${iconI('left')}</button><b class="dv-title"></b><span class="dv-tools"></span><button class="btn icon" id="dv-close" title="Close the data view" aria-label="Close">${iconI('x')}</button></div>
 <div id="dv-zoom" class="glass"><button id="dv-zo" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="dv-fit" title="Fit (F)">${iconI('fit')}</button><button id="dv-zi" title="Zoom in (+)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
   stage.appendChild(root);
   const svg = root.querySelector('#dv-svg'), vp = root.querySelector('#dv-vp');
@@ -216,13 +228,8 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   root.querySelector('#dv-close').onclick = () => closeData();
   root.querySelector('#dv-back').onclick = () => back();
 
-  function renderCrumbs() {
-    const c = root.querySelector('.dv-crumbs');
-    const parts = [`<button data-c="top">${h(E.title)}</button>`];
-    if (state.group) parts.push('<span class="sep">›</span>', `<b>${h(groupOf.get(state.group)?.label || state.group)}</b>`);
-    else parts[0] = `<b>${h(E.title)}</b>`;
-    c.innerHTML = parts.join('');
-    c.querySelector('[data-c="top"]')?.addEventListener('click', () => openData({}));
+  function renderTitle() {
+    root.querySelector('.dv-title').textContent = state.group ? groupOf.get(state.group)?.label || state.group : E.title;
     root.querySelector('#dv-back').style.display = state.level === 'overview' ? 'none' : '';
   }
 
@@ -362,22 +369,49 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   }
   let onSelect = null; // set by the details panel
 
-  // filter chips on kind, a search box, and the legend
+  // a search box, how the tables are arranged, which columns show, which kinds of table show, and the legend
+  const glyph = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const LAYOUTS = [ // each drawing looks like what it gives
+    ['compact', 'Compact', 'Linked tables close together, in the least room', glyph('<rect x="3" y="3" width="8" height="11" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="17" width="8" height="4" rx="1.5"/>')],
+    ['left-right', 'Left-right', 'Parents on the left, children on the right', glyph('<rect x="2" y="9" width="6" height="6" rx="1.5"/><rect x="16" y="3" width="6" height="6" rx="1.5"/><rect x="16" y="15" width="6" height="6" rx="1.5"/><path d="M8 12h4M16 6h-4v12h4"/>')],
+    ['pipeline', 'Pipeline', 'Tables that depend on nothing first, then those that depend on them, level by level', glyph('<path d="M2 8.5h20M2 15.5h20"/><path d="M5 4h4M12 4h4M5 12h4M12 12h7M5 20h9"/>')],
+    ['snowflake', 'Snowflake', 'The most linked table in the middle, the others around it', glyph('<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/><path d="m9.5 3.5 2.5 2.5 2.5-2.5M9.5 20.5l2.5-2.5 2.5 2.5"/>')],
+  ];
+  const COLUMNS = [['all', 'All', 'Every column'], ['keys', 'Keys', 'Only the columns that identify a row or link tables'], ['names', 'Names', 'Table names only']];
+  let menuOpen = false; // the menu of kinds stays open while kinds are ticked, though each tick draws the bar again
+  function closeMenu() {
+    menuOpen = false;
+    const pick = root.querySelector('.dv-pick');
+    if (pick) { pick.setAttribute('aria-expanded', 'false'); root.querySelector('.dv-menu').hidden = true; }
+    return pick;
+  }
+  document.addEventListener('pointerdown', (ev) => { if (menuOpen && !ev.target.closest?.('.dv-kinds')) closeMenu(); }, true);
   function renderTools() {
     const t = root.querySelector('.dv-tools');
-    if (state.level !== 'group') { t.innerHTML = ''; return; }
-    const choice = (name, key, value, options) => `<span class="dv-seg" role="group" aria-label="${name}">${options.map(([v, label, tip]) => `<button data-${key}="${v}" class="${v === value ? 'on' : ''}" aria-pressed="${v === value}" title="${tip}">${label}</button>`).join('')}</span>`;
-    t.innerHTML = `${choice('Layout', 'l', arrangement, [['compact', 'Compact', 'Linked tables close together, in the least room'], ['left-right', 'Left-right', 'Parents on the left, children on the right'], ['pipeline', 'Pipeline', 'Tables that depend on nothing first, then those that depend on them, level by level'], ['snowflake', 'Snowflake', 'The most linked table in the middle, the others around it']])}${choice('Columns shown', 'd', detail, [['all', 'All', 'Every column'], ['keys', 'Keys', 'Only the columns that identify a row or link tables'], ['names', 'Names', 'Table names only']])}${kinds.length > 1 ? kinds.map((k) => `<button class="dv-chip${filters.kinds.has(k) ? '' : ' on'}" data-k="${hk(k)}" aria-pressed="${!filters.kinds.has(k)}">${h(k)}</button>`).join('') : ''}<input class="dv-q" placeholder="Find a table…" spellcheck="false" autocomplete="off" aria-label="Find a table">`;
-    t.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
+    if (state.level !== 'group') { menuOpen = false; t.innerHTML = ''; return; }
+    const set = (name, body) => `<span class="dv-set" role="group" aria-label="${name}"><span aria-hidden="true">${name}</span>${body}</span>`;
+    const choice = (key, value, options) => `<span class="dv-seg">${options.map(([v, label, tip, icon]) => `<button data-${key}="${v}" class="${v === value ? 'on' : ''}" aria-pressed="${v === value}" title="${icon ? `${label}: ${tip}` : tip}"${icon ? ` aria-label="${label}"` : ''}>${icon || label}</button>`).join('')}</span>`;
+    const on = kinds.filter((k) => !filters.kinds.has(k)).length, some = on < kinds.length;
+    const count = (k) => E.entities.filter((e) => e.group === state.group && e.kind === k).length;
+    const pick = kinds.length > 1 ? `<span class="dv-set dv-kinds" role="group" aria-label="Tables"><span aria-hidden="true">Tables</span><button class="dv-pick${some ? ' some' : ''}" aria-expanded="${menuOpen}" title="Choose which kinds of table show">${some ? `${on} of ${kinds.length} types` : 'All types'}${glyph('<path d="m6 9 6 6 6-6"/>')}</button>
+<div class="dv-menu"${menuOpen ? '' : ' hidden'}>${kinds.map((k) => `<label><input type="checkbox" data-k="${hk(k)}"${filters.kinds.has(k) ? '' : ' checked'}>${h(k)}<span class="c">${count(k)}</span></label>`).join('')}</div></span>` : '';
+    t.innerHTML = `<button class="dv-find" title="Find a table" aria-label="Find a table">${iconI('search')}</button><input class="dv-q" hidden placeholder="Find a table…" spellcheck="false" autocomplete="off" aria-label="Find a table">${set('Layout', choice('l', arrangement, LAYOUTS))}${set('Columns', choice('d', detail, COLUMNS))}${pick}`;
+    const open = t.querySelector('.dv-pick');
+    if (open) open.onclick = () => { if (menuOpen) { closeMenu(); return; } menuOpen = true; open.setAttribute('aria-expanded', 'true'); t.querySelector('.dv-menu').hidden = false; };
+    t.querySelectorAll('[data-k]').forEach((b) => b.onchange = () => {
       const k = b.dataset.k;
-      if (filters.kinds.has(k)) filters.kinds.delete(k); else filters.kinds.add(k);
+      if (b.checked) filters.kinds.delete(k); else filters.kinds.add(k);
       SC.store.set('data.kinds', [...filters.kinds]);
       renderGroup(state.group);
+      root.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); // the bar is new here too
     });
-    const redraw = (button) => { renderGroup(state.group, state.entity); root.querySelector(button)?.focus(); }; // the bar is new: the focus goes back where it was
+    const redraw = (button) => { renderGroup(state.group); root.querySelector(button)?.focus(); }; // it shows whole, even with a table selected; the bar is new: the focus goes back where it was
     t.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { detail = b.dataset.d; SC.store.set('data.detail', detail); redraw(`[data-d="${detail}"]`); });
     t.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { arrangement = b.dataset.l; SC.store.set('data.layout', arrangement); redraw(`[data-l="${arrangement}"]`); });
-    const q = t.querySelector('.dv-q');
+    // the search is a button until it is needed, and one again when it is left
+    const q = t.querySelector('.dv-q'), find = t.querySelector('.dv-find');
+    find.onclick = () => { find.hidden = true; q.hidden = false; q.focus(); };
+    q.onblur = () => { q.hidden = true; q.value = ''; find.hidden = false; };
     q.onkeydown = (ev) => {
       if (ev.key !== 'Enter') return;
       const w = q.value.trim().toLowerCase();
@@ -385,7 +419,8 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       const all = E.entities.filter((e) => e.label.toLowerCase().includes(w) || e.id.toLowerCase().includes(w));
       const hit = all.find((e) => e.group === state.group && shown(e)) || all.find(shown) || all[0];
       if (!hit) { q.classList.add('miss'); setTimeout(() => q.classList.remove('miss'), 600); return; }
-      // a table whose kind is hidden is still found: its kind comes back on, so the chip shows why it appeared
+      q.blur();
+      // a table whose kind is hidden is still found: its kind comes back on, so the menu shows why it appeared
       if (!shown(hit)) { filters.kinds.delete(hit.kind); SC.store.set('data.kinds', [...filters.kinds]); }
       if (hit.group !== state.group) openData({ entity: hit.id });
       else if (vp.querySelector(`.dv-node[data-id="${CSS.escape('e:' + hit.id)}"]`)) { centerOn(hit.id); selectEntity(hit.id); }
@@ -489,7 +524,7 @@ ${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" dat
     root.classList.add('open'); btn?.classList.add('on');
     SC.closeMenus?.();
     root.classList.toggle('lv-group', state.level === 'group');
-    renderCrumbs();
+    renderTitle();
     writeHash({ replace: !push }); // opened from the address bar: put the place it really shows back there
     if (state.entity) showEntity(state.entity); else showDatabase();
     if (state.level === 'overview') { renderTools(); await renderOverview(); } else await renderGroup(state.group, state.entity);
@@ -535,6 +570,7 @@ ${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" dat
     if (ev.key === 'Escape') {
       if (dialog || !ours) return;
       ev.preventDefault(); ev.stopPropagation();
+      if (menuOpen) { closeMenu().focus(); return; }
       if (typing) ev.target.blur(); else back();
       return;
     }
