@@ -25,7 +25,6 @@
 #dv-close { position: absolute; top: 6px; right: 6px; } /* in its corner, on one line or two */
 body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
 #dv-bar .dv-title { font-size: 14px; font-weight: 600; padding: 4px 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#dv-bar .dv-tools { margin-left: auto; }
 #dv-zoom { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 2px; padding: 4px; border-radius: 14px; z-index: 2; }
 #dv-zoom button { width: 32px; height: 32px; border: 0; border-radius: 10px; background: none; color: var(--text-2); cursor: pointer; display: grid; place-items: center; }
 #dv-zoom button:hover { background: rgba(var(--ink), .07); color: var(--text); }
@@ -62,7 +61,9 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
 .dv-node .card.dv-more { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(var(--ink), .1); justify-content: center; }
 .dv-node .card.dv-more .title { font-size: 13px; color: var(--text-2); font-weight: 500; }
 .dv-node .card.dv-external .title { font-size: 13px; color: var(--text-2); }
-#dv-bar .dv-tools { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+#dv-bar .dv-tools { flex: 1 1 auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; } /* the search by the name, the settings on the right */
+.dv-set:first-of-type { margin-left: auto; }
+.dv-set + .dv-set::before { content: ''; width: 1px; height: 20px; margin-right: 10px; background: rgba(var(--ink), .16); }
 .dv-set { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); position: relative; }
 .dv-seg { display: flex; padding: 2px; border-radius: 999px; background: rgba(var(--ink), .06); }
 .dv-seg button { border: 0; height: 24px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12.5px; cursor: pointer; background: none; color: var(--text-3); }
@@ -404,9 +405,9 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       renderGroup(state.group);
       root.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); // the bar is new here too
     });
-    const redraw = (button, focus) => { renderGroup(state.group, focus); root.querySelector(button)?.focus(); }; // the bar is new: the focus goes back where it was
-    t.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { detail = b.dataset.d; SC.store.set('data.detail', detail); redraw(`[data-d="${detail}"]`, state.entity); });
-    t.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { arrangement = b.dataset.l; SC.store.set('data.layout', arrangement); redraw(`[data-l="${arrangement}"]`); }); // a new arrangement shows whole, even with a table selected
+    const redraw = (button) => { renderGroup(state.group); root.querySelector(button)?.focus(); }; // it shows whole, even with a table selected; the bar is new: the focus goes back where it was
+    t.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { detail = b.dataset.d; SC.store.set('data.detail', detail); redraw(`[data-d="${detail}"]`); });
+    t.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { arrangement = b.dataset.l; SC.store.set('data.layout', arrangement); redraw(`[data-l="${arrangement}"]`); });
     // the search is a button until it is needed, and one again when it is left
     const q = t.querySelector('.dv-q'), find = t.querySelector('.dv-find');
     find.onclick = () => { find.hidden = true; q.hidden = false; q.focus(); };
