@@ -93,7 +93,8 @@ that reads the schema. Without the file, nothing changes.
 - An entity's `kind` is any word (`business`, `reference`, `technical`…); the view filters on it. Its `group` must
   be one of `groups`, or it is shown under **Other**.
 - A relation's `kind`: `fk` (a foreign key the database checks, solid line), `logical` (only the code knows it,
-  dashed line) or `inheritance` (the row shares its parent's ID, hollow triangle at the parent).
+  dashed line) or `inheritance` (the row shares its parent's ID, hollow triangle at the parent). Any other word
+  is kept, drawn as a plain grey line, and the build warns about it.
 - `from` is always the child, the row that holds the link's columns; `to` is the parent.
 - `card.parents` is how many parent rows one child row has, drawn at the parent end. `card.children` is how many
   child rows one parent row has, drawn at the child end. In the example, the line shows `1` next to ORDER and
@@ -102,6 +103,9 @@ that reads the schema. Without the file, nothing changes.
 - `stats` are free label / value pairs, such as row counts per environment.
 - `code` lists repo-relative paths. A path on the map becomes a button to its file; any other is plain text, and
   the build warns about it.
+
+A link to the view goes in the map's address: `#data=GROUP` opens a group, `#data=GROUP/ENTITY` or just
+`#data=ENTITY` opens a table. `build.mjs --check` checks this file too.
 
 A file the build cannot use (bad JSON, another schema) is skipped with a warning; a bad entry inside it (a
 duplicate id, a link to a table that is not listed) is left out with a warning. The map always builds.

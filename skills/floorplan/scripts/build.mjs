@@ -483,6 +483,9 @@ function secretWarnings() {
   warnedSecrets = hiddenSecrets.length;
   return [...byFile].map(([file, fields]) => `secret-looking text in ${file} (${fields.slice(0, 5).join(', ')}${fields.length > 5 ? ` and ${fields.length - 5} more` : ''}) is shown on the map as «hidden». The value isn't repeated here; take it out of that file and name the secret instead (e.g. "the Stripe key in .env").`);
 }
+// a project's database tables, from floorplan/entities.json when it has one: read before the report, so its
+// warnings are counted with the others and --check checks it too
+const entities = loadEntities({ file: path.join(outDir, 'entities.json'), filesOnMap: new Set(included.map((f) => f.path)), warn, scrub: scrubFields });
 warnings.unshift(...secretWarnings());
 
 // ---------- report ----------
@@ -605,11 +608,7 @@ const graph = {
 // a blueprint has no code to check, so its Health is a design review of the plan (computed after screens)
 if (!scan.blueprint) try { graph.health = buildHealth({ graph, scan, arch, root }); } catch (e) { warn(`health check failed: ${e.message}`); graph.health = { issues: [] }; }
 try { graph.screens = buildScreens({ graph, scan, arch, root }); } catch (e) { warn(`screen detection failed: ${e.message}`); graph.screens = []; }
-// a project's database tables, from floorplan/entities.json when it has one (the report is already written, so
-// the warnings join it here, like health-dismissed.json's below)
-const entities = loadEntities({ file: path.join(outDir, 'entities.json'), filesOnMap: new Set(graph.files.map((f) => f.p)), warn: (m) => { warn(m); report.push(`! ${m}`); }, scrub: scrubFields });
 if (entities) graph.entities = entities;
-for (const w of secretWarnings()) { warn(w); report.push(`! ${w}`); }
 if (scan.blueprint) try { graph.health = buildPlanHealth({ graph, scan }); } catch (e) { warn(`design review failed: ${e.message}`); graph.health = { issues: [] }; }
 // issues people marked "not a problem" on the map (saved by serve.mjs) stay listed, set apart, and leave the counts
 const dismissedFile = path.join(outDir, 'health-dismissed.json');

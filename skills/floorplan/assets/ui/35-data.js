@@ -204,12 +204,12 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   // ---------- level 1: the groups ----------
   const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   async function renderOverview() {
-    const nodes = model.groups.map((g) => ({ id: g.id, width: 280, height: g.summary ? 132 : 96 }));
-    const edges = model.groupLinks.map((l, i) => ({ id: 'g' + i, source: l.a, target: l.b, labels: [{ id: 'gl' + i, text: plural(l.count, 'link'), width: 8 + 7 * plural(l.count, 'link').length, height: 16 }] }));
+    const nodes = model.groups.map((g) => ({ id: 'g:' + g.id, width: 280, height: g.summary ? 132 : 96 }));
+    const edges = model.groupLinks.map((l, i) => ({ id: 'g' + i, source: 'g:' + l.a, target: 'g:' + l.b, labels: [{ id: 'gl' + i, text: plural(l.count, 'link'), width: 8 + 7 * plural(l.count, 'link').length, height: 16 }] }));
     const laid = await layout({ nodes, edges });
     draw(vp, laid, {
-      nodeHtml: (id) => { const g = groupOf.get(id); return `<div class="card"><div class="head"><div class="ico" style="--c:var(--n-data)">${SC.icon('data')}</div><div class="title">${h(g.label)}</div></div>${g.summary ? `<div class="desc">${h(g.summary)}</div>` : ''}<div class="foot"><span class="meta">${plural(g.count, 'table')}</span></div></div>`; },
-      onNode: (id) => openData({ group: id }),
+      nodeHtml: (id) => { const g = groupOf.get(id.slice(2)); return `<div class="card"><div class="head"><div class="ico" style="--c:var(--n-data)">${SC.icon('data')}</div><div class="title">${h(g.label)}</div></div>${g.summary ? `<div class="desc">${h(g.summary)}</div>` : ''}<div class="foot"><span class="meta">${plural(g.count, 'table')}</span></div></div>`; },
+      onNode: (id) => openData({ group: id.slice(2) }),
     });
     fit();
   }
@@ -245,17 +245,18 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
     const externals = [...new Set(rels.filter((r) => r.external && inGroup.has(r.from)).map((r) => r.external))];
     const drawn = rels.filter((r) => (inGroup.has(r.from) || faded.has(r.from)) && (r.external ? true : inGroup.has(r.to) || faded.has(r.to)));
 
+    // layout ids: a table is e:ID, an outside target x:TEXT and the fold card #more, so no table name can pass for another
     const nodes = [
-      ...members.map((e) => ({ id: e.id, width: Math.max(200, textW(e.label, 8.2) + 40), height: firstStat(e) ? 100 : 80 })),
-      ...[...faded].map((id) => ({ id, width: Math.max(180, textW(model.byId.get(id).label, 8.2) + 36), height: 72 })),
+      ...members.map((e) => ({ id: 'e:' + e.id, width: Math.max(200, textW(e.label, 8.2) + 40), height: firstStat(e) ? 100 : 80 })),
+      ...[...faded].map((id) => ({ id: 'e:' + id, width: Math.max(180, textW(model.byId.get(id).label, 8.2) + 36), height: 72 })),
       ...externals.map((x) => ({ id: 'x:' + x, width: Math.min(260, Math.max(170, textW(x, 7.4) + 36)), height: 64 })),
-      ...(more ? [{ id: 'more', width: 180, height: 52 }] : []),
+      ...(more ? [{ id: '#more', width: 180, height: 52 }] : []),
     ];
     const label = (id, text, end) => ({ id, text, width: textW(text), height: 14, layoutOptions: { 'elk.edgeLabels.placement': end } });
     // edges run parent → child, so parents come first (above, or left in a big group); card.parents is drawn at the parent end
     // (the edge's tail) and card.children at the child end (its head)
     const edges = drawn.map((r) => ({
-      id: 'r' + r.i, source: r.to || 'x:' + r.external, target: r.from,
+      id: 'r' + r.i, source: r.to ? 'e:' + r.to : 'x:' + r.external, target: 'e:' + r.from,
       labels: [r.parents && label('p' + r.i, r.parents, 'TAIL'), r.children && label('c' + r.i, r.children, 'HEAD')].filter(Boolean),
     }));
     // a big group laid out top-down is one very wide row (a parent linked to 30 tables puts them side by side):
@@ -269,29 +270,29 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
     const relOf = new Map(drawn.map((r) => [ 'r' + r.i, r ]));
     draw(vp, laid, {
       nodeHtml: (id) => {
-        if (id === 'more') return `<div class="card dv-more"><div class="title">+${more} more in other groups</div></div>`;
+        if (id === '#more') return `<div class="card dv-more"><div class="title">+${more} more in other groups</div></div>`;
         if (id.startsWith('x:')) return `<div class="card external dv-external"><div class="head"><div class="ico" style="--c:var(--n-external)">${SC.icon('external')}</div><div class="title">${h(id.slice(2))}</div></div></div>`;
-        const e = model.byId.get(id);
-        if (faded.has(id)) return `<div class="card dv-faded"><div class="dv-grp">${h(groupOf.get(e.group)?.label || e.group)}</div><div class="title mono">${h(e.label)}</div></div>`;
+        const e = model.byId.get(id.slice(2));
+        if (faded.has(e.id)) return `<div class="card dv-faded"><div class="dv-grp">${h(groupOf.get(e.group)?.label || e.group)}</div><div class="title mono">${h(e.label)}</div></div>`;
         return `<div class="card"><div class="title mono">${h(e.label)}</div>${firstStat(e) ? `<div class="dv-stat">${h(firstStat(e))}</div>` : ''}<div class="foot">${e.kind ? `<span class="meta">${h(e.kind)}</span>` : '<span></span>'}<span class="meta">${plural(e.columns.length, 'column')}</span></div></div>`;
       },
-      nodeClass: (id) => (id === state.entity ? 'sel' : ''),
-      edgeClass: (e) => 'dv-' + ({ fk: 'fk', logical: 'logical', inheritance: 'inherit' }[relOf.get(e.id)?.kind] || 'fk'),
+      nodeClass: (id) => (id === 'e:' + state.entity ? 'sel' : ''),
+      edgeClass: (e) => 'dv-' + ({ fk: 'fk', logical: 'logical', inheritance: 'inherit' }[relOf.get(e.id)?.kind] || 'other'), // an unknown kind stays a plain grey line
       edgeAttrs: (e) => (relOf.get(e.id)?.kind === 'inheritance' ? 'marker-start="url(#dv-tri)"' : ''),
       edgeTitle: (e) => relTitle(relOf.get(e.id)),
       onNode: (id) => {
-        if (id === 'more') openData({});
+        if (id === '#more') openData({});
         else if (id.startsWith('x:')) return;
-        else if (inGroup.has(id)) selectEntity(id);
-        else openData({ entity: id });
+        else if (inGroup.has(id.slice(2))) selectEntity(id.slice(2));
+        else openData({ entity: id.slice(2) });
       },
     });
     renderTools();
-    if (focus && laid.children.some((n) => n.id === focus)) centerOn(focus); else fit();
+    if (focus && laid.children.some((n) => n.id === 'e:' + focus)) centerOn(focus); else fit();
   }
 
   function centerOn(id) {
-    const n = laidNow?.children.find((c) => c.id === id);
+    const n = laidNow?.children.find((c) => c.id === 'e:' + id);
     if (!n) return;
     const a = freeRect();
     view.k = Math.max(view.k, 0.85);
@@ -301,7 +302,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   }
   function selectEntity(id) {
     state.entity = id;
-    vp.querySelectorAll('.dv-node').forEach((g) => g.classList.toggle('sel', g.dataset.id === id));
+    vp.querySelectorAll('.dv-node').forEach((g) => g.classList.toggle('sel', g.dataset.id === 'e:' + id));
     writeHash();
     onSelect?.(id);
   }
@@ -323,10 +324,14 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       if (ev.key !== 'Enter') return;
       const w = q.value.trim().toLowerCase();
       if (!w) return;
-      const all = E.entities.filter((e) => shown(e) && (e.label.toLowerCase().includes(w) || e.id.toLowerCase().includes(w)));
-      const hit = all.find((e) => e.group === state.group) || all[0];
+      const all = E.entities.filter((e) => e.label.toLowerCase().includes(w) || e.id.toLowerCase().includes(w));
+      const hit = all.find((e) => e.group === state.group && shown(e)) || all.find(shown) || all[0];
       if (!hit) { q.classList.add('miss'); setTimeout(() => q.classList.remove('miss'), 600); return; }
-      if (hit.group === state.group) { centerOn(hit.id); selectEntity(hit.id); } else openData({ entity: hit.id });
+      // a table whose kind is hidden is still found: its kind comes back on, so the chip shows why it appeared
+      if (!shown(hit)) { filters.kinds.delete(hit.kind); SC.store.set('data.kinds', [...filters.kinds]); }
+      if (hit.group !== state.group) openData({ entity: hit.id });
+      else if (vp.querySelector(`.dv-node[data-id="${CSS.escape('e:' + hit.id)}"]`)) { centerOn(hit.id); selectEntity(hit.id); }
+      else renderGroup(state.group, hit.id).then(() => selectEntity(hit.id));
     };
   }
   const legend = document.createElement('div');
@@ -393,7 +398,7 @@ ${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" dat
   function openEntity(id) {
     const e = model.byId.get(id);
     if (!e) return;
-    if (isOpen() && state.group === e.group && vp.querySelector(`.dv-node[data-id="${CSS.escape(id)}"]`)) { centerOn(id); selectEntity(id); }
+    if (isOpen() && state.group === e.group && vp.querySelector(`.dv-node[data-id="${CSS.escape('e:' + id)}"]`)) { centerOn(id); selectEntity(id); }
     else openData({ entity: id });
   }
   function goToCode(p) {
@@ -426,7 +431,7 @@ ${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" dat
     SC.closeMenus?.();
     root.classList.toggle('lv-group', state.level === 'group');
     renderCrumbs();
-    if (push) writeHash();
+    writeHash({ replace: !push }); // opened from the address bar: put the place it really shows back there
     if (state.entity) showEntity(state.entity); else showDatabase();
     if (state.level === 'overview') { renderTools(); await renderOverview(); } else await renderGroup(state.group, state.entity);
   }
@@ -440,19 +445,20 @@ ${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" dat
   function back() { if (state.level === 'group') openData({}); else closeData(); }
 
   // the view's place goes in the URL next to the map's own (v=, s=): #…&data=GROUP or data=GROUP/ENTITY
-  function writeHash() {
+  function writeHash({ replace = false } = {}) {
     const p = new URLSearchParams(location.hash.slice(1));
     if (isOpen()) p.set('data', state.entity ? `${state.group}/${state.entity}` : state.group || '');
     else p.delete('data');
     const s = p.toString();
-    try { if (location.hash.slice(1) !== s) history.pushState(null, '', s ? '#' + s : location.pathname + location.search); } catch {}
+    try { if (location.hash.slice(1) !== s) history[replace ? 'replaceState' : 'pushState'](null, '', s ? '#' + s : location.pathname + location.search); } catch {}
   }
   function readHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     if (!p.has('data')) return null;
     const v = p.get('data') || '';
     const cut = v.indexOf('/');
-    return cut < 0 ? { group: v } : { group: v.slice(0, cut), entity: v.slice(cut + 1) };
+    if (cut < 0) return groupOf.has(v) || !model.byId.has(v) ? { group: v } : { entity: v };
+    return { group: v.slice(0, cut), entity: v.slice(cut + 1) };
   }
   window.addEventListener('popstate', () => { const t = readHash(); if (t) openData(t, { push: false }); else closeData({ push: false }); });
 

@@ -135,3 +135,34 @@ test('secrets in stats and outside targets are masked too', () => {
   assert.equal(g.entities.relations.length, 4);
   assert.ok(!fs.readFileSync(path.join(root, 'floorplan', 'graph.json'), 'utf8').includes(FAKE_PASSWORD));
 });
+
+test('table warnings are counted with the others in the report', () => {
+  const d = doc();
+  d.entities.push({ ...d.entities[0] });
+  const { out } = buildWith(d);
+  assert.match(out, /^ {2}- entities\.json: duplicate entity "SALES\.ORDER"/m);
+  assert.doesNotMatch(out, /^! entities\.json/m);
+});
+
+test('--check checks entities.json too', () => {
+  fs.writeFileSync(entitiesFile(), '{ not json');
+  const out = run('build.mjs', root, '--no-claude-md', '--check');
+  assert.match(out, /entities\.json is not valid JSON/);
+});
+
+test('code not on the map is one warning, however many tables', () => {
+  const d = doc();
+  d.entities.forEach((e, i) => { e.code = [`gone/${i}.java`]; });
+  const { out, g } = buildWith(d);
+  assert.equal((out.match(/not on the map/g) || []).length, 1);
+  assert.match(out, /3 tables have code that is not on the map/);
+  assert.equal(g.entities.entities[2].code[0].onMap, false);
+});
+
+test('an unknown link kind warns and keeps its name', () => {
+  const d = doc();
+  d.relations[0].kind = 'weird';
+  const { out, g } = buildWith(d);
+  assert.match(out, /relation 0 has an unknown kind "weird"/);
+  assert.equal(g.entities.relations[0].kind, 'weird');
+});

@@ -6,6 +6,7 @@ import { readJsonFile } from './common.mjs';
 
 export const ENTITIES_SCHEMA = 'floorplan/entities@1';
 const F = 'entities.json';
+const KINDS = ['fk', 'logical', 'inheritance'];
 const str = (v) => (typeof v === 'string' ? v : '');
 const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 const stats = (v) => (Array.isArray(v) ? v.filter((s) => s && typeof s === 'object').map((s) => ({ label: str(s.label), value: s.value == null ? '' : String(s.value) })) : []);
@@ -35,6 +36,7 @@ export function loadEntities({ file, filesOnMap, warn, scrub }) {
   const entities = [];
   const byId = new Map();
   let lost = 0;
+  const noCode = []; // tables whose code is not on the map: one warning for all of them
   for (const e of Array.isArray(raw.entities) ? raw.entities : []) {
     if (!e || typeof e.id !== 'string' || !e.id) { warn(`${F}: an entity without an id was left out.`); continue; }
     if (byId.has(e.id)) { warn(`${F}: duplicate entity "${e.id}"; only the first is kept.`); continue; }
@@ -42,7 +44,7 @@ export function loadEntities({ file, filesOnMap, warn, scrub }) {
     if (!groupIds.has(group)) { lost++; group = 'other'; }
     const code = strList(e.code).map((p) => ({ path: p, onMap: filesOnMap.has(p) }));
     const missing = code.filter((c) => !c.onMap).map((c) => c.path);
-    if (missing.length) warn(`${F}: code of "${e.id}" not on the map, shown as plain text: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}`);
+    if (missing.length) noCode.push(`${e.id} (${missing[0]}${missing.length > 1 ? '…' : ''})`);
     const ent = {
       id: e.id, group, label: str(e.label) || e.id, kind: str(e.kind), summary: str(e.summary),
       columns: (Array.isArray(e.columns) ? e.columns : []).filter((c) => c && typeof c.name === 'string').map((c) => ({
@@ -54,6 +56,7 @@ export function loadEntities({ file, filesOnMap, warn, scrub }) {
     byId.set(ent.id, ent);
     entities.push(ent);
   }
+  if (noCode.length) warn(`${F}: ${noCode.length} table${noCode.length > 1 ? 's have' : ' has'} code that is not on the map, shown as plain text: ${noCode.slice(0, 3).join(', ')}${noCode.length > 3 ? '…' : ''}`);
   if (lost) {
     warn(`${F}: ${lost} entit${lost > 1 ? 'ies have' : 'y has'} an unknown group and ${lost > 1 ? 'are' : 'is'} shown under "Other".`);
     if (!groupIds.has('other')) groups.push({ id: 'other', label: 'Other', summary: '' });
@@ -66,10 +69,12 @@ export function loadEntities({ file, filesOnMap, warn, scrub }) {
     const external = str(r?.to?.external);
     const bad = !byId.has(from) ? from : (to || !external) && !byId.has(to) ? to : null;
     if (bad !== null) { warn(`${F}: relation ${i} points at an unknown entity "${bad}" and was left out.`); return; }
+    const kind = str(r.kind) || 'fk';
+    if (!KINDS.includes(kind)) warn(`${F}: relation ${i} has an unknown kind "${kind}"; it is drawn as a plain grey line (known: ${KINDS.join(', ')}).`);
     relations.push({
       from: { entity: from, columns: strList(r.from.columns) },
       to: external && !to ? { external, columns: strList(r.to.columns) } : { entity: to, columns: strList(r.to.columns) },
-      kind: str(r.kind) || 'fk',
+      kind,
       card: { parents: str(r.card?.parents), children: str(r.card?.children) },
       stats: stats(r.stats), note: str(r.note),
     });
