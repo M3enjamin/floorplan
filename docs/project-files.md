@@ -44,7 +44,12 @@ When `floorplan/entities.json` exists, the build checks it and the map gets a **
 your tables grouped by schema, the links between them with how many rows sit on each side, and the code that maps
 each table. A group is drawn as a database diagram: a box per table with its columns, and links that run from column
 to column with a crow's foot at each end. **All / Keys / Names** sets how many columns the boxes show: every one, only
-the primary keys and the linked ones (the default), or none. Floorplan does not read your database or migrations: the file comes from you, often from a script
+the primary keys and the linked ones (the default), or none. **Compact / Left-right / Pipeline / Snowflake** sets where
+the tables go: linked tables close together in the least room (the default), parents left of their children, level by
+level from the tables that depend on nothing, or around the most linked table. Links go round the tables, in one colour
+per parent table; point at one to pick it out. A solid line is a foreign key, a dashed one a link the database does not
+check, a triangle a row with the same ID as its parent. Tables with the same background are linked together more than with
+the rest: Floorplan works these clusters out from the links, so there is nothing to declare. Floorplan does not read your database or migrations: the file comes from you, often from a script
 that reads the schema. Without the file, nothing changes.
 
 ```json
