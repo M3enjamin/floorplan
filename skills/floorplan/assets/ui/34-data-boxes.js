@@ -1,8 +1,6 @@
 // The Data view's table boxes, without any drawing: which columns a box shows, where each link meets its column,
 // the settings for the layout engine, and the crow's foot at the end of a link. 35-data.js draws from it.
 (() => {
-  const SC = window.Floorplan;
-  if (!SC) return;
   const HEAD = 38, HEAD_FADED = 52, ROW = 26, FOOT = 20, MIN_WIDTH = 190, MAX_WIDTH = 400;
 
   const detailOf = (v) => (v === 'all' || v === 'names' ? v : 'keys');
@@ -51,26 +49,26 @@
       const b = boxes.get(id), top = row < 0 ? 0 : b.head + row * ROW, h = row < 0 ? b.head : ROW;
       looks.forEach((look, i) => byId.get(id).ports.push({
         id: JSON.stringify([id, side, row, look]), width: 0, height: 0,
-        x: side === 'EAST' ? b.width : 0, y: top + (h * (i + 1)) / (looks.length + 1),
+        x: side === 'EAST' ? b.width : 0, y: top + (h * (i + 0.5)) / looks.length,
         layoutOptions: { 'elk.port.side': side },
       }));
     }
     return { nodes, edges, boxes };
   }
 
-  // left to right, at most 8 tables in a column: a parent of 30 tables would otherwise make one very tall column
+  // left to right, at most 6 tables in a column: a parent of 30 tables would otherwise make one very tall column
   const OPTIONS = {
     'elk.algorithm': 'layered', 'elk.direction': 'RIGHT', 'elk.edgeRouting': 'ORTHOGONAL',
-    'elk.layered.layering.strategy': 'COFFMAN_GRAHAM', 'elk.layered.layering.coffmanGraham.layerBound': '8', 'elk.aspectRatio': '1.6',
+    'elk.layered.layering.strategy': 'COFFMAN_GRAHAM', 'elk.layered.layering.coffmanGraham.layerBound': '6', 'elk.aspectRatio': '1.6',
     'elk.spacing.nodeNode': '32', 'elk.spacing.nodeSelfLoop': '24', 'elk.spacing.edgeNode': '24', 'elk.spacing.edgeEdge': '10',
     'elk.layered.spacing.nodeNodeBetweenLayers': '80', 'elk.layered.spacing.edgeNodeBetweenLayers': '28', 'elk.layered.spacing.edgeEdgeBetweenLayers': '10',
   };
 
   /** The crow's foot for a count, on a link that leaves a box at (x, y) towards dir (1 right, -1 left). */
   function foot(card, x, y, dir) {
-    const bar = (d) => `M${x + dir * d},${y - 5}v10`;
+    const bar = (d) => `M${x + dir * d},${y - 4}v8`;
     const ring = (d) => `M${x + dir * (d - 3.5)},${y}a3.5,3.5 0 1,0 ${dir * 7},0a3.5,3.5 0 1,0 ${-dir * 7},0`;
-    const claw = `M${x},${y - 5}L${x + dir * 10},${y}L${x},${y + 5}`;
+    const claw = `M${x},${y - 5}L${x + dir * 10},${y}L${x},${y + 5}M${x},${y}h${dir * 10}`;
     switch (String(card ?? '').toUpperCase().replace('*', 'N')) {
       case '1': return bar(6) + bar(10);
       case '0..1': return bar(6) + ring(13.5);
@@ -81,5 +79,5 @@
     }
   }
 
-  SC.dataBoxes = { ROW, FOOT, MAX_WIDTH, OPTIONS, detailOf, rowsOf, schema, foot };
+  window.FloorplanBoxes = { ROW, FOOT, MAX_WIDTH, OPTIONS, detailOf, rowsOf, schema, foot };
 })();

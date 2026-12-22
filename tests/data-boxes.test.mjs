@@ -7,9 +7,9 @@ import { createRequire } from 'node:module';
 
 const assets = new URL('../skills/floorplan/assets/', import.meta.url);
 const ELK = createRequire(import.meta.url)(new URL('vendor/elk.bundled.js', assets).pathname);
-const window = { Floorplan: {} };
+const window = { Floorplan: Object.freeze({}) }; // frozen, as in the page
 new Function('window', fs.readFileSync(new URL('ui/34-data-boxes.js', assets), 'utf8'))(window);
-const B = window.Floorplan.dataBoxes;
+const B = window.FloorplanBoxes;
 
 const col = (name, pk = false, type = 'BIGINT') => ({ name, type, pk });
 const table = (id, columns, over = {}) => ({ id, entity: { label: id, columns }, faded: false, linked: new Set(), ...over });
