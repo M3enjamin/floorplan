@@ -178,7 +178,8 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
     const panelOpen = !document.body.classList.contains('no-panel') && innerWidth > 700;
     const right = panelOpen ? (document.getElementById('panel')?.offsetWidth || 360) + 32 : 0;
     const top = bar.bottom - r.top + 16;
-    return { x: 16, y: top, w: Math.max(200, r.width - right - 32), h: Math.max(140, r.height - top - 72) };
+    const below = Math.max(72, legend.offsetHeight + 32); // the zoom buttons, or the legend when it shows
+    return { x: 16, y: top, w: Math.max(200, r.width - right - 32), h: Math.max(140, r.height - top - below) };
   }
   function fit() {
     if (!bounds) return;
