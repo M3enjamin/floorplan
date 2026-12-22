@@ -278,7 +278,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       ],
       links: drawn.map((r) => ({ id: 'r' + r.i, from: 'e:' + r.from, to: r.to ? 'e:' + r.to : 'x:' + r.external, fromCol: r.fromCols[0], toCol: r.toCols[0], kind: r.kind, parents: r.parents, children: r.children })),
     });
-    const laid = await elk.layout({ id: 'root', layoutOptions: B.OPTIONS, children: nodes, edges });
+    const laid = await elk.layout({ id: 'root', layoutOptions: B.LEFT_RIGHT[0], children: nodes, edges });
     laidNow = laid;
     const relOf = new Map(drawn.map((r) => [ 'r' + r.i, r ]));
     draw(vp, laid, {

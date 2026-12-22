@@ -2,33 +2,18 @@
 // end. The real layout engine runs here, so a link drawn across a table fails a test rather than a reader.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { createRequire } from 'node:module';
+import { ELK, assertClean, bigSchema, col, link, loadUi, rowAt as rowOf, table } from './helpers/data-schemas.mjs';
 
-const assets = new URL('../skills/floorplan/assets/', import.meta.url);
-const ELK = createRequire(import.meta.url)(new URL('vendor/elk.bundled.js', assets).pathname);
-const window = { Floorplan: Object.freeze({}) }; // frozen, as in the page
-new Function('window', fs.readFileSync(new URL('ui/34-data-boxes.js', assets), 'utf8'))(window);
-const B = window.FloorplanBoxes;
-
-const col = (name, pk = false, type = 'BIGINT') => ({ name, type, pk });
-const table = (id, columns, over = {}) => ({ id, entity: { label: id, columns }, faded: false, linked: new Set(), ...over });
-const link = (id, from, to, fromCol, over = {}) => ({ id, from, to, fromCol, toCol: 'ID', kind: 'fk', parents: '1', children: '0..N', ...over });
+const B = loadUi('34-data-boxes.js').FloorplanBoxes;
 const names = (rows) => rows.map((c) => c.name);
 
 async function lay(tables, links, detail = 'keys', others = []) {
   const s = B.schema({ tables, others, links, detail });
-  const laid = await new ELK().layout({ id: 'root', layoutOptions: { ...B.OPTIONS }, children: s.nodes, edges: s.edges });
+  const laid = await new ELK().layout({ id: 'root', layoutOptions: { ...B.LEFT_RIGHT[0] }, children: s.nodes, edges: s.edges });
   return { s, at: new Map(laid.children.map((n) => [n.id, n])), edges: new Map(laid.edges.map((e) => [e.id, e])) };
 }
 const start = (e) => e.sections[0].startPoint, end = (e) => e.sections[0].endPoint;
-/** The name of the row a point sits on, or 'head'. */
-function rowAt(r, id, p) {
-  const y = p.y - r.at.get(id).y, box = r.s.boxes.get(id);
-  if (y < box.head) return 'head';
-  let bottom = box.head;
-  return box.rows.find((c, i) => y < (bottom += box.heights[i]))?.name;
-}
+const rowAt = (r, id, p) => rowOf(r.s, r.at.get(id), p);
 
 test('each level of detail shows its columns', () => {
   const e = { label: 'LINE', columns: [col('ID', true), col('QTY'), col('ORDER_ID'), col('NOTE')] };
@@ -122,30 +107,35 @@ test('an outside target takes links on its edge', async () => {
   assert.equal(p.y, n.y + 30);
 });
 
-test('no link crosses a table, and each end is straight for the length of its crow’s foot', async () => {
-  // 45 tables: hubs with many children, chains, loops back, a table linked to itself
-  const n = 45, tables = [], links = [];
-  for (let i = 0; i < n; i++) tables.push(table('T' + i, [col('ID', true), ...Array.from({ length: i % 9 }, (_, k) => col('C' + k)), col('P1'), col('P2')], { linked: new Set(['ID', 'P1', 'P2']), faded: i > 36 }));
-  for (let i = 1; i < n; i++) {
-    links.push(link('p' + i, 'T' + i, 'T' + (i % 3 ? i % 4 : i >> 1), 'P1', { parents: i % 2 ? '1' : '0..1' }));
-    if (i % 2) links.push(link('q' + i, 'T' + i, 'T' + ((i * 7) % n), 'P2', { kind: 'logical' }));
-  }
-  links.push(link('self', 'T5', 'T5', 'P2'), link('back', 'T1', 'T30', 'P2'));
+test('left to right: no link crosses a table or runs along another parent’s, and each end is straight', async () => {
+  const big = bigSchema();
   for (const detail of ['all', 'keys', 'names']) {
-    const r = await lay(tables, links, detail);
-    for (const e of r.edges.values()) {
-      const s = e.sections[0], pts = [s.startPoint, ...(s.bendPoints || []), s.endPoint];
-      for (let i = 1; i < pts.length; i++) {
-        const [a, b] = [pts[i - 1], pts[i]];
-        for (const t of r.at.values()) {
-          const inside = Math.max(a.x, b.x) > t.x + 1 && Math.min(a.x, b.x) < t.x + t.width - 1 && Math.max(a.y, b.y) > t.y + 1 && Math.min(a.y, b.y) < t.y + t.height - 1;
-          assert.ok(!inside, `${detail}: link ${e.id} crosses ${t.id}`);
-        }
-      }
-      assert.ok(pts[1].x - pts[0].x >= B.FOOT, `${detail}: ${e.id} turns too soon after its parent`);
-      assert.ok(pts.at(-1).x - pts.at(-2).x >= B.FOOT, `${detail}: ${e.id} turns too late before its child`);
-    }
+    const r = await lay(big.tables, big.links, detail);
+    assertClean(B, big, r.s, { children: [...r.at.values()], edges: [...r.edges.values()] }, detail);
   }
+});
+
+test('an unknown stored layout falls back to compact', () => {
+  for (const v of ['compact', 'left-right', 'pipeline', 'snowflake']) assert.equal(B.layoutOf(v), v);
+  for (const v of ['flow', undefined, null, 3, 'constructor']) assert.equal(B.layoutOf(v), 'compact');
+});
+
+const portY = (s, nodeId, portId) => s.nodes.find((n) => n.id === nodeId).ports.find((p) => p.id === portId).y;
+
+test('one column pointing at two parents gets one height per parent', () => {
+  const tables = [table('A', [col('ID', true)]), table('B', [col('ID', true)]), table('X', [col('REF')], { linked: new Set(['REF']) })];
+  for (const sides of ['fixed', 'free']) {
+    const s = B.schema({ tables, others: [], links: [link('a', 'X', 'A', 'REF'), link('b', 'X', 'B', 'REF')], detail: 'keys', sides });
+    const [a, b] = s.edges.map((e) => portY(s, 'X', e.targets[0]));
+    assert.ok(Math.abs(a - b) >= 16, `${sides}: ${a} ${b}`);
+    assert.deepEqual(s.edges.map((e) => e.parent), ['A', 'B']);
+  }
+});
+
+test('with free sides, a key that is both a parent’s and a child’s never uses one height twice', () => {
+  const tables = ['A', 'B', 'C'].map((n) => table(n, [col('ID', true), col('A_ID')], { linked: new Set(['ID', 'A_ID']) }));
+  const s = B.schema({ tables, others: [], links: [link('fk', 'B', 'A', 'A_ID'), link('sub', 'A', 'C', 'ID', { kind: 'inheritance' })], detail: 'keys', sides: 'free' });
+  assert.ok(Math.abs(portY(s, 'A', s.edges[0].sources[0]) - portY(s, 'A', s.edges[1].targets[0])) >= 16);
 });
 
 test('a crow’s foot for each usual count, none for another', () => {
