@@ -1,7 +1,7 @@
 // The Data view's links: they go round the tables, never along another parent's, and each parent has its colour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertClean, bigSchema, col, link, loadUi, points, table } from './helpers/data-schemas.mjs';
+import { ELK, assertClean, bigSchema, col, link, loadUi, points, table } from './helpers/data-schemas.mjs';
 
 const { FloorplanBoxes: B, FloorplanRoute: R } = loadUi('32-data-layout.js', '33-data-route.js', '34-data-boxes.js');
 const OWN = ['compact', 'pipeline', 'snowflake'];
@@ -79,4 +79,28 @@ test('150 tables are arranged in a few seconds', () => {
   const g = graph(bigSchema(150)), t = Date.now();
   assert.deepEqual(R.arrange(g, 'compact').failed, []);
   assert.ok(Date.now() - t < 10000, `${Date.now() - t} ms`); // a loose bound: it guards against a runaway, not a slow machine
+});
+
+const fixed = (d, detail = 'keys') => B.schema({ others: [], ...d, detail });
+
+test('left to right: clean at each level of detail, the same twice, and the graph is left alone', async () => {
+  const big = bigSchema();
+  for (const detail of ['all', 'keys', 'names']) {
+    const g = fixed(big, detail), before = structuredClone(g.nodes), laid = await R.leftRight(g, new ELK());
+    assertClean(B, big, g, laid, detail);
+    assert.deepEqual(g.nodes, before);
+    const places = (l) => [l.children.map((n) => [n.id, n.x, n.y]), l.edges.map((e) => [e.id, points(e)])]; // without the engine's own numbering
+    if (detail === 'keys') assert.deepEqual(places(await R.leftRight(g, new ELK())), places(laid));
+  }
+});
+
+test('left to right: each parent is left of its children', async () => {
+  const names = Array.from({ length: 20 }, (_, i) => 'T' + i);
+  const d = { tables: names.map(pair), links: names.slice(1).map((n, i) => link('l' + i, n, 'T' + (i >> 1), 'P')) };
+  const { children } = await R.leftRight(fixed(d), new ELK()), at = new Map(children.map((n) => [n.id, n]));
+  for (const l of d.links) assert.ok(at.get(l.to).x + at.get(l.to).width < at.get(l.from).x, l.id);
+});
+
+test('left to right: no tables at all', async () => {
+  assert.deepEqual(await R.leftRight(fixed({ tables: [], links: [] }), new ELK()), { children: [], edges: [], failed: [], bands: [] });
 });

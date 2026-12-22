@@ -136,6 +136,17 @@
     return best;
   }
 
+  /** Left-right: the layout engine's own drawing, the best of its few settings. The engine writes in what it is given, hence the copies. */
+  async function leftRight(graph, elk) {
+    if (!graph.nodes.length) return { children: [], edges: [], failed: [], bands: [] };
+    const parent = new Map(graph.edges.map((e) => [e.id, e.parent])), drawings = [];
+    for (const layoutOptions of window.FloorplanBoxes.LEFT_RIGHT) {
+      const { children, edges } = await elk.layout({ id: 'root', layoutOptions, children: structuredClone(graph.nodes), edges: structuredClone(graph.edges) });
+      drawings.push({ children, edges: edges.map((e) => ({ ...e, parent: parent.get(e.id) })), failed: edges.filter((e) => !e.sections?.length).map((e) => e.id), bands: [] });
+    }
+    return pickBest(drawings);
+  }
+
   /** A colour (0 to 9) for each parent's links. Parents whose links cross or run within 20 px avoid having the same one. */
   function colours(edges) {
     const NEAR = 20, all = segments(edges), close = new Map(edges.map((e) => [e.parent, new Map()]));
@@ -157,5 +168,5 @@
     return colour;
   }
 
-  window.FloorplanRoute = { route, arrange, crossings, colours, pickBest };
+  window.FloorplanRoute = { route, arrange, leftRight, crossings, colours };
 })();
