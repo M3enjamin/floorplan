@@ -42,7 +42,9 @@ The full format is in [`skills/floorplan/references/schema.md`](../skills/floorp
 
 When `floorplan/entities.json` exists, the build checks it and the map gets a **Data** button. It opens a view of
 your tables grouped by schema, the links between them with how many rows sit on each side, and the code that maps
-each table. Floorplan does not read your database or migrations: the file comes from you, often from a script
+each table. A group is drawn as a database diagram: a box per table with its columns, and links that run from column
+to column with a crow's foot at each end. **All / Keys / Names** sets how many columns the boxes show: every one, only
+the primary keys and the linked ones (the default), or none. Floorplan does not read your database or migrations: the file comes from you, often from a script
 that reads the schema. Without the file, nothing changes.
 
 ```json
@@ -97,8 +99,12 @@ that reads the schema. Without the file, nothing changes.
   is kept, drawn as a plain grey line, and the build warns about it.
 - `from` is always the child, the row that holds the link's columns; `to` is the parent.
 - `card.parents` is how many parent rows one child row has, drawn at the parent end. `card.children` is how many
-  child rows one parent row has, drawn at the child end. In the example, the line shows `1` next to ORDER and
-  `0..N` next to ORDER_LINE.
+  child rows one parent row has, drawn at the child end. `1`, `0..1`, `0..N`, `1..N` and `N` are drawn as a crow's
+  foot; any other text is written out, shortened when it is long. An `inheritance` link shows only its triangle: its
+  counts are in the details. In the example, the line shows "one" next to ORDER and "none or more" next to
+  ORDER_LINE.
+- A link meets the row of its first column. When `columns` is missing, or names a column the table does not list, it
+  meets the table's name instead.
 - `to.external` points outside the database (an API, another base) and is drawn as a grey card.
 - `stats` are free label / value pairs, such as row counts per environment.
 - `code` lists repo-relative paths. A path on the map becomes a button to its file; any other is plain text, and
