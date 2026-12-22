@@ -46,9 +46,13 @@
       if (!looks.includes(port)) looks.push(port);
       return port;
     };
+    const twins = new Map();
     const edges = links.map((l) => {
       const from = place(l.to, 'parent', l.toCol, `${l.kind} ${l.parents}`);
-      return { id: l.id, parent: l.to, sources: [from], targets: [place(l.from, 'child', l.fromCol, `${l.kind} ${l.children} ${from}`)] };
+      // links alike in everything, such as two keys that start with the same column, would hide one another: each gets its height
+      const alike = JSON.stringify([l.from, boxes.get(l.from).rows.findIndex((c) => c.name === l.fromCol), l.children, from]), nth = twins.get(alike) || 0;
+      twins.set(alike, nth + 1);
+      return { id: l.id, parent: l.to, sources: [from], targets: [place(l.from, 'child', l.fromCol, `${l.kind} ${l.children} ${from} ${nth}`)] };
     });
     // a row, or a header, with many links that read differently grows to hold their signs one above the other
     for (const { id, row, looks } of ports.values()) {

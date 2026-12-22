@@ -26,6 +26,18 @@ test('two links between the same two tables, and a table linked to itself', asyn
   for (const layout of OWN) assertClean(B, d, graph(d), await R.arrange(graph(d), layout), layout);
 });
 
+test('links that read the same between the same two tables each reach the child at a height of their own', async () => {
+  // two keys of several columns that start with the same one, and a third link that only names hide behind the others
+  const d = { tables: [pair('A'), pair('B')], links: [link('one', 'B', 'A', 'P'), link('two', 'B', 'A', 'P'), link('three', 'B', 'A', 'Q')], others: [] };
+  for (const detail of ['keys', 'names']) for (const layout of [...OWN, 'left-right']) {
+    const g = B.schema({ ...d, detail, sides: layout === 'left-right' ? 'fixed' : 'free' });
+    const laid = layout === 'left-right' ? await R.leftRight(g, new ELK()) : await R.arrange(g, layout);
+    assertClean(B, d, g, laid, `${layout} ${detail}`);
+    const ys = laid.edges.map((e) => points(e).at(-1).y).sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 11, `${layout} ${detail}: ${ys}`);
+  }
+});
+
 test('no tables, or no links: nothing to route', async () => {
   for (const layout of OWN) {
     assert.deepEqual(await R.arrange(graph({ tables: [], links: [] }), layout), { children: [], edges: [], failed: [], bands: [] });
