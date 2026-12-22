@@ -15,6 +15,7 @@
   style.textContent = `
 #data-view { position: absolute; inset: 0; z-index: 4; background-color: var(--bg); background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 24px 24px; display: none; }
 #data-view.open { display: block; }
+#data-view.busy #dv-vp { opacity: .35; } /* the tables are being arranged */
 /* c: the links of one parent; t: the background of one cluster of linked tables */
 #data-view { --dv-c0: #74b0f4; --dv-c1: #ff9a62; --dv-c2: #6fd08a; --dv-c3: #d99af0; --dv-c4: #ff8fb4; --dv-c5: #5fd0e0; --dv-c6: #e6bf4a; --dv-c7: #a99bff; --dv-c8: #cdaa7d; --dv-c9: #ff8787; --dv-t0: #3d2226; --dv-t1: #1a2f45; --dv-t2: #1c3826; --dv-t3: #3b3316; --dv-t4: #38223f; --dv-t5: #163739; --dv-t6: #3f2c19; --dv-t7: #2c3136; --dv-t8: #36311f; --dv-t9: #2b3816; --dv-t10: #40203a; --dv-t11: #232c4a; }
 :root[data-theme="light"] #data-view { --dv-c0: #1f77d0; --dv-c1: #d9480f; --dv-c2: #2b8a3e; --dv-c3: #9c36b5; --dv-c4: #c2255c; --dv-c5: #0c8599; --dv-c6: #a67c00; --dv-c7: #5f3dc4; --dv-c8: #6b4f2a; --dv-c9: #e03131; --dv-t0: #ffe3e3; --dv-t1: #d0ebff; --dv-t2: #d3f9d8; --dv-t3: #fff3bf; --dv-t4: #eebefa; --dv-t5: #c5f6fa; --dv-t6: #ffe8cc; --dv-t7: #dee2e6; --dv-t8: #e9d8a6; --dv-t9: #d8f5a2; --dv-t10: #fcc2d7; --dv-t11: #bac8ff; }
@@ -153,6 +154,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       bounds.y -= 56; bounds.h += 56;
     }
     vp.innerHTML = out;
+    root.classList.remove('busy');
     vp.querySelectorAll('.dv-node').forEach((g) => g.addEventListener('click', (ev) => { ev.stopPropagation(); if (!view.moved) onNode?.(g.dataset.id); }));
   }
 
@@ -267,8 +269,10 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   async function renderGroup(groupId, focus) {
     const mine = ++drawing;
     renderTools();
-    await new Promise((done) => setTimeout(done, 20)); // the chosen button shows before the tables are arranged
-    if (mine !== drawing) return false;
+    root.classList.add('busy');
+    // the page shows the choice made, and takes clicks and keys, before each part of the work
+    const wanted = async () => { await new Promise((done) => setTimeout(done, 20)); return mine === drawing; };
+    if (!await wanted()) return false;
     const members = E.entities.filter((e) => e.group === groupId && shown(e));
     const inGroup = new Set(members.map((e) => e.id));
     const rels = model.rels.filter((r) => (inGroup.has(r.from) || inGroup.has(r.to)) && (!r.to || shown(model.byId.get(r.to))) && shown(model.byId.get(r.from)));
@@ -298,8 +302,8 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       links: drawn.map((r) => ({ id: 'r' + r.i, from: 'e:' + r.from, to: r.to ? 'e:' + r.to : 'x:' + r.external, fromCol: r.fromCols[0], toCol: r.toCols[0], kind: r.kind, parents: r.parents, children: r.children })),
     });
     const { boxes } = graph;
-    const laid = arrangement === 'left-right' ? await R.leftRight(graph, elk) : R.arrange(graph, arrangement);
-    if (mine !== drawing) return false;
+    const laid = arrangement === 'left-right' ? await R.leftRight(graph, elk, wanted) : await R.arrange(graph, arrangement, wanted);
+    if (!laid || mine !== drawing) return false;
     laidNow = laid;
     const colour = R.colours(laid.edges), cluster = L.clusters(graph);
     const tint = (id) => (cluster.has(id) ? { cls: ' dv-tint', css: `--tint:var(--dv-t${cluster.get(id) % 12})` } : { cls: '', css: '' });
@@ -492,7 +496,8 @@ ${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" dat
   }
   function closeData({ push = true } = {}) {
     if (!isOpen()) return;
-    root.classList.remove('open'); btn?.classList.remove('on');
+    drawing++; // whatever is still being arranged is no longer wanted
+    root.classList.remove('open', 'busy'); btn?.classList.remove('on');
     state.level = 'overview'; state.group = null; state.entity = null;
     SC.closePanel();
     if (push) writeHash();

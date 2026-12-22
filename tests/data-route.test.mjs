@@ -9,37 +9,37 @@ const graph = (d, detail = 'keys') => B.schema({ others: [], ...d, detail, sides
 const pair = (n) => table(n, [col('ID', true), col('P'), col('Q')], { linked: new Set(['ID', 'P', 'Q']) });
 
 for (const layout of OWN) for (const detail of ['all', 'keys', 'names']) {
-  test(`${layout}, ${detail}: every link is drawn, round the tables, straight at its ends`, () => {
-    const big = bigSchema(), g = graph(big, detail), laid = R.arrange(g, layout);
+  test(`${layout}, ${detail}: every link is drawn, round the tables, straight at its ends`, async () => {
+    const big = bigSchema(), g = graph(big, detail), laid = await R.arrange(g, layout);
     assertClean(B, big, g, laid, `${layout} ${detail}`);
     assert.deepEqual(laid.failed, []);
   });
 }
 
-test('the same tables are drawn the same way twice', () => {
+test('the same tables are drawn the same way twice', async () => {
   const g = graph(bigSchema(31));
-  assert.deepEqual(R.arrange(g, 'compact'), R.arrange(g, 'compact'));
+  assert.deepEqual(await R.arrange(g, 'compact'), await R.arrange(g, 'compact'));
 });
 
-test('two links between the same two tables, and a table linked to itself', () => {
+test('two links between the same two tables, and a table linked to itself', async () => {
   const d = { tables: [pair('A'), pair('B')], links: [link('one', 'B', 'A', 'P'), link('two', 'B', 'A', 'Q', { parents: '0..1' }), link('self', 'A', 'A', 'P')] };
-  for (const layout of OWN) assertClean(B, d, graph(d), R.arrange(graph(d), layout), layout);
+  for (const layout of OWN) assertClean(B, d, graph(d), await R.arrange(graph(d), layout), layout);
 });
 
-test('no tables, or no links: nothing to route', () => {
+test('no tables, or no links: nothing to route', async () => {
   for (const layout of OWN) {
-    assert.deepEqual(R.arrange(graph({ tables: [], links: [] }), layout), { children: [], edges: [], failed: [], bands: [] });
-    const lone = R.arrange(graph({ tables: [pair('A'), pair('B')], links: [] }), layout);
+    assert.deepEqual(await R.arrange(graph({ tables: [], links: [] }), layout), { children: [], edges: [], failed: [], bands: [] });
+    const lone = await R.arrange(graph({ tables: [pair('A'), pair('B')], links: [] }), layout);
     assert.equal(lone.children.length, 2);
     assert.deepEqual(lone.edges, []);
   }
 });
 
-test('a link with no way through makes room, and is never dropped', () => {
+test('a link with no way through makes room, and is never dropped', async () => {
   // a table with 40 columns that each point at another table: more lines than the usual gap between two columns holds
   const n = 40, names = Array.from({ length: n }, (_, i) => 'F' + i);
   const d = { tables: [table('WIDE', names.map((c) => col(c)), { linked: new Set(names) }), ...names.map((c) => pair('T' + c))], links: names.map((c) => link('l' + c, 'WIDE', 'T' + c, c)) };
-  for (const layout of OWN) assertClean(B, d, graph(d), R.arrange(graph(d), layout), layout);
+  for (const layout of OWN) assertClean(B, d, graph(d), await R.arrange(graph(d), layout), layout);
 });
 
 test('links with too few ways out are still drawn, over one another if they must', () => {
@@ -75,9 +75,9 @@ test('more than ten parents still each get one of the ten colours', () => {
   assert.equal(new Set(c.values()).size, 10);
 });
 
-test('150 tables are arranged in a few seconds', () => {
+test('150 tables are arranged in a few seconds', async () => {
   const g = graph(bigSchema(150)), t = Date.now();
-  assert.deepEqual(R.arrange(g, 'compact').failed, []);
+  assert.deepEqual((await R.arrange(g, 'compact')).failed, []);
   assert.ok(Date.now() - t < 10000, `${Date.now() - t} ms`); // a loose bound: it guards against a runaway, not a slow machine
 });
 
@@ -103,4 +103,26 @@ test('left to right: each parent is left of its children', async () => {
 
 test('left to right: no tables at all', async () => {
   assert.deepEqual(await R.leftRight(fixed({ tables: [], links: [] }), new ELK()), { children: [], edges: [], failed: [], bands: [] });
+});
+
+/** Tables with many columns, all shown: a very large sheet for the router. */
+function wideSchema(n, columns) {
+  const big = bigSchema(n);
+  for (const t of big.tables) t.entity.columns.push(...Array.from({ length: columns }, (_, i) => col('W' + i)));
+  return big;
+}
+
+test('80 wide tables with every column shown are arranged in a moment', async () => {
+  const wide = wideSchema(80, 40), g = graph(wide, 'all'), t = Date.now(), laid = await R.arrange(g, 'snowflake'), took = Date.now() - t;
+  assertClean(B, wide, g, laid);
+  assert.ok(took < 3500, `${took} ms`); // it took 7 s when each link searched the whole sheet
+});
+
+test('an arrangement nobody waits for any more stops', async () => {
+  let asked = 0;
+  for (const run of [(go) => R.arrange(graph(bigSchema()), 'compact', go), (go) => R.leftRight(B.schema({ ...bigSchema(), detail: 'keys' }), new ELK(), go)]) {
+    asked = 0;
+    assert.equal(await run(async () => ++asked < 2), null);
+    assert.equal(asked, 2);
+  }
 });

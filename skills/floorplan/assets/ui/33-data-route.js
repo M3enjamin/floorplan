@@ -38,15 +38,23 @@
     }).sort((a, b) => a.length - b.length);
 
     // a state is a cell and a direction: cell * 2, plus 1 when the line runs up or down
-    const cost = new Int32Array(size * 2), before = new Int32Array(size * 2);
+    const cost = new Int32Array(size * 2), before = new Int32Array(size * 2), done = new Int32Array(size * 2);
     let best = null;
     const urgent = [];
     for (let pass = 0; pass < 4 && (!best || best.failed.length); pass++) {
       const across = kept.slice(), upright = new Int32Array(size).fill(-1), sign = new Uint8Array(size), edges = new Map(), failed = [];
       for (const { e, net, starts, ends } of [...urgent, ...todo.filter((t) => !urgent.includes(t))]) {
-        cost.fill(1e9); before.fill(-1);
+        cost.fill(1e9); before.fill(-1); done.fill(-1);
         const queue = [], push = (d, s) => { (queue[d] ??= []).push(s); }, goals = new Set(ends.map((w) => w.cell * 2));
-        for (const w of starts) if (!table[w.cell]) { cost[w.cell * 2] = 0; push(0, w.cell * 2); }
+        // the least a link still has to pay from a state: the search looks towards the port rather than all around
+        const targets = ends.map((w) => [w.cell % W, Math.floor(w.cell / W)]);
+        const ahead = (s) => {
+          const x = (s >> 1) % W, y = Math.floor((s >> 1) / W);
+          let least = Infinity;
+          for (const [tx, ty] of targets) least = Math.min(least, STEP * (Math.abs(tx - x) + Math.abs(ty - y)) + (s & 1 ? TURN : ty === y ? 0 : 2 * TURN));
+          return least;
+        };
+        let now = 0;
         const go = (from, to, price) => {
           const cell = to >> 1, vertical = to & 1;
           if (!vertical && noTurn[cell]) return;
@@ -55,12 +63,14 @@
           if (other >= 0 && other !== net) price += CROSS;
           if (vertical && sign[cell]) price += SIGN;
           const d = cost[from] + price;
-          if (d < cost[to]) { cost[to] = d; before[to] = from; push(d, to); }
+          if (d < cost[to]) { cost[to] = d; before[to] = from; push(Math.max(now, d + ahead(to)), to); } // never behind: sharing a line can cost less than foreseen
         };
+        for (const w of starts) if (!table[w.cell]) { cost[w.cell * 2] = 0; push(ahead(w.cell * 2), w.cell * 2); }
         let end = -1;
-        for (let d = 0; d < queue.length && end < 0; d++) for (let i = 0; queue[d] && i < queue[d].length; i++) {
-          const s = queue[d][i];
-          if (cost[s] < d) continue; // reached more cheaply since
+        for (; now < queue.length && end < 0; now++) for (let i = 0; queue[now] && i < queue[now].length; i++) {
+          const s = queue[now][i];
+          if (done[s] === cost[s]) continue; // already looked at from here, at this price
+          done[s] = cost[s];
           if (goals.has(s)) { end = s; break; }
           go(s, s ^ 1, TURN);
           for (const move of s & 1 ? [-W, W] : [-1, 1]) {
@@ -118,18 +128,31 @@
     return drawings.map((d) => ({ d, s: score(d) })).reduce((a, b) => ((b.s[0] - a.s[0] || b.s[1] - a.s[1] || b.s[2] - a.s[2]) < 0 ? b : a)).d;
   }
 
-  /** Compact, pipeline or snowflake: a few placements with fixed seeds, the best one kept, and more room when a link finds no way. */
-  function arrange(graph, layout) {
+  const always = async () => true;
+  /** How many starting points to try: fewer on a very large sheet, by its size and not by the clock, so the drawing stays the same. */
+  function tries(graph) {
+    const work = graph.nodes.reduce((t, n) => t + (n.width + 96) * (n.height + 40), 0) / 64 * graph.edges.length;
+    return work > 1.2e8 ? 1 : work > 3e7 ? 2 : 4;
+  }
+
+  /**
+   * Compact, pipeline or snowflake: a few placements with fixed seeds, the best one kept, and more room when a link finds
+   * no way. `wanted` is asked between two of them, which lets the page breathe; when it says no, the result is null.
+   */
+  async function arrange(graph, layout, wanted = always) {
     if (!graph.nodes.length) return { children: [], edges: [], failed: [], bands: [] };
-    const seeds = graph.nodes.length > 80 ? [1, 2] : [1, 2, 3, 4];
+    const seeds = [1, 2, 3, 4].slice(0, tries(graph));
     let gapX = 96, gapY = 40, best;
     for (let round = 0; round < 4; round++) {
       const last = round === 3;
-      best = pickBest(seeds.map((seed) => {
+      const drawings = [];
+      for (const seed of seeds) {
         const { children, bands } = window.FloorplanLayout.place(graph, { layout, seed: seed * 7919, gapX, gapY });
         const drawn = route(graph, children);
-        return { ...(drawn.failed.length && last ? route(graph, children, { overlap: true }) : drawn), bands };
-      }));
+        drawings.push({ ...(drawn.failed.length && last ? route(graph, children, { overlap: true }) : drawn), bands });
+        if (!await wanted()) return null;
+      }
+      best = pickBest(drawings);
       if (!best.failed.length) break;
       gapX *= 1.5; gapY *= 1.5;
     }
@@ -137,12 +160,13 @@
   }
 
   /** Left-right: the layout engine's own drawing, the best of its few settings. The engine writes in what it is given, hence the copies. */
-  async function leftRight(graph, elk) {
+  async function leftRight(graph, elk, wanted = always) {
     if (!graph.nodes.length) return { children: [], edges: [], failed: [], bands: [] };
     const parent = new Map(graph.edges.map((e) => [e.id, e.parent])), drawings = [];
-    for (const layoutOptions of window.FloorplanBoxes.LEFT_RIGHT) {
+    for (const layoutOptions of window.FloorplanBoxes.LEFT_RIGHT.slice(0, tries(graph))) {
       const { children, edges } = await elk.layout({ id: 'root', layoutOptions, children: structuredClone(graph.nodes), edges: structuredClone(graph.edges) });
       drawings.push({ children, edges: edges.map((e) => ({ ...e, parent: parent.get(e.id) })), failed: edges.filter((e) => !e.sections?.length).map((e) => e.id), bands: [] });
+      if (!await wanted()) return null;
     }
     return pickBest(drawings);
   }
