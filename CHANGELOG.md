@@ -3,7 +3,8 @@
 ## Unreleased
 
 - **Four layouts for database tables:** a group in the Data view can be drawn **Compact** (the new default: linked tables close together, in far less room), **Left-right**, as a **Pipeline** (level by level, from the tables that depend on nothing) or as a **Snowflake** (around the most linked table). Links go round the tables and have one colour per parent table, pointing at a link fades the others, and tables that are mostly linked to each other share a background.
-- **A lighter bar in the Data view:** the layouts are now four small icons, the kinds of table are in a menu that says how many tables each has, and every set of controls has a name in front of it.
+- **A lighter bar in the Data view:** the layouts are now four small icons, the kinds of table are in a menu that says how many tables each has, and every set of controls has a name in front of it. The search is a button until you need it, and the name of the group stands alone.
+- **A new layout shows whole:** changing the layout zooms out to the full drawing, even with a table selected.
 - **Links between the same two tables no longer hide one another:** two links that read the same, such as two keys that start with the same column, now reach the table at different heights.
 
 ## 0.11.0 (2026-11-16)

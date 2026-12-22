@@ -21,15 +21,11 @@
 :root[data-theme="light"] #data-view { --dv-c0: #1f77d0; --dv-c1: #d9480f; --dv-c2: #2b8a3e; --dv-c3: #9c36b5; --dv-c4: #c2255c; --dv-c5: #0c8599; --dv-c6: #a67c00; --dv-c7: #5f3dc4; --dv-c8: #6b4f2a; --dv-c9: #e03131; --dv-t0: #ffe3e3; --dv-t1: #d0ebff; --dv-t2: #d3f9d8; --dv-t3: #fff3bf; --dv-t4: #eebefa; --dv-t5: #c5f6fa; --dv-t6: #ffe8cc; --dv-t7: #dee2e6; --dv-t8: #e9d8a6; --dv-t9: #d8f5a2; --dv-t10: #fcc2d7; --dv-t11: #bac8ff; }
 #dv-svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; touch-action: none; }
 #dv-svg.dragging { cursor: grabbing; }
-#dv-bar { position: absolute; top: calc(var(--hh, 64px) + 8px); left: 16px; right: 16px; display: flex; align-items: center; gap: 8px; padding: 6px 50px 6px 6px; border-radius: 16px; z-index: 3; flex-wrap: wrap; }
+#dv-bar { position: absolute; top: calc(var(--hh, 64px) + 8px); left: 16px; right: 16px; display: flex; align-items: center; gap: 8px; min-height: 48px; box-sizing: border-box; padding: 6px 50px 6px 6px; border-radius: 16px; z-index: 3; flex-wrap: wrap; }
 #dv-close { position: absolute; top: 6px; right: 6px; } /* in its corner, on one line or two */
 body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
-#dv-bar .dv-crumbs { display: flex; align-items: center; gap: 4px; font-size: 14px; min-width: 0; flex: 1 1 150px; white-space: nowrap; }
+#dv-bar .dv-title { font-size: 14px; font-weight: 600; padding: 4px 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #dv-bar .dv-tools { margin-left: auto; }
-#dv-bar .dv-crumbs button { border: 0; background: none; color: var(--text-2); font: inherit; padding: 4px 6px; border-radius: 8px; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#dv-bar .dv-crumbs button:hover { background: rgba(var(--ink), .07); color: var(--text); }
-#dv-bar .dv-crumbs b { flex: none; max-width: 100%; font-weight: 600; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#dv-bar .dv-crumbs .sep { color: var(--text-4); }
 #dv-zoom { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 2px; padding: 4px; border-radius: 14px; z-index: 2; }
 #dv-zoom button { width: 32px; height: 32px; border: 0; border-radius: 10px; background: none; color: var(--text-2); cursor: pointer; display: grid; place-items: center; }
 #dv-zoom button:hover { background: rgba(var(--ink), .07); color: var(--text); }
@@ -83,7 +79,10 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
 .dv-menu label:hover { background: rgba(var(--ink), .07); }
 .dv-menu input { margin: 0; accent-color: var(--text-2); }
 .dv-menu .c { margin-left: auto; color: var(--text-3); font-size: 12px; }
-.dv-q { width: 140px; height: 30px; border: 0; border-radius: 10px; padding: 0 10px; background: rgba(var(--ink), .06); color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.dv-find { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--text-2); cursor: pointer; }
+.dv-find:hover { background: rgba(var(--ink), .07); color: var(--text); }
+.dv-q[hidden], .dv-find[hidden] { display: none; }
+.dv-q { width: 180px; height: 30px; border: 0; border-radius: 10px; padding: 0 10px; background: rgba(var(--ink), .06); color: var(--text); font: inherit; font-size: 13px; outline: none; }
 .dv-q:focus { box-shadow: 0 0 0 1px rgba(var(--ink), .18); }
 .dv-q.miss { box-shadow: 0 0 0 1.5px var(--sev-high); }
 #dv-legend { position: absolute; left: 160px; bottom: 16px; padding: 8px 12px; border-radius: 14px; z-index: 2; font-size: 12px; color: var(--text-2); display: none; gap: 4px 16px; flex-wrap: wrap; align-items: center; max-width: 620px; }
@@ -177,7 +176,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   root.setAttribute('role', 'region');
   root.setAttribute('aria-label', 'Database tables');
   root.innerHTML = `<svg id="dv-svg"><g id="dv-vp"></g></svg>
-<div id="dv-bar" class="glass"><button class="btn icon" id="dv-back" title="Back (Escape)" aria-label="Back">${iconI('left')}</button><nav class="dv-crumbs"></nav><span class="dv-tools"></span><button class="btn icon" id="dv-close" title="Close the data view" aria-label="Close">${iconI('x')}</button></div>
+<div id="dv-bar" class="glass"><button class="btn icon" id="dv-back" title="All groups (Escape)" aria-label="All groups">${iconI('left')}</button><b class="dv-title"></b><span class="dv-tools"></span><button class="btn icon" id="dv-close" title="Close the data view" aria-label="Close">${iconI('x')}</button></div>
 <div id="dv-zoom" class="glass"><button id="dv-zo" title="Zoom out (−)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="dv-fit" title="Fit (F)">${iconI('fit')}</button><button id="dv-zi" title="Zoom in (+)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>`;
   stage.appendChild(root);
   const svg = root.querySelector('#dv-svg'), vp = root.querySelector('#dv-vp');
@@ -228,13 +227,8 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
   root.querySelector('#dv-close').onclick = () => closeData();
   root.querySelector('#dv-back').onclick = () => back();
 
-  function renderCrumbs() {
-    const c = root.querySelector('.dv-crumbs');
-    const parts = [`<button data-c="top">${h(E.title)}</button>`];
-    if (state.group) parts.push('<span class="sep">›</span>', `<b>${h(groupOf.get(state.group)?.label || state.group)}</b>`);
-    else parts[0] = `<b>${h(E.title)}</b>`;
-    c.innerHTML = parts.join('');
-    c.querySelector('[data-c="top"]')?.addEventListener('click', () => openData({}));
+  function renderTitle() {
+    root.querySelector('.dv-title').textContent = state.group ? groupOf.get(state.group)?.label || state.group : E.title;
     root.querySelector('#dv-back').style.display = state.level === 'overview' ? 'none' : '';
   }
 
@@ -400,7 +394,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
     const count = (k) => E.entities.filter((e) => e.group === state.group && e.kind === k).length;
     const pick = kinds.length > 1 ? `<span class="dv-set dv-kinds" role="group" aria-label="Tables"><span aria-hidden="true">Tables</span><button class="dv-pick${some ? ' some' : ''}" aria-expanded="${menuOpen}" title="Choose which kinds of table show">${some ? `${on} of ${kinds.length} types` : 'All types'}${glyph('<path d="m6 9 6 6 6-6"/>')}</button>
 <div class="dv-menu"${menuOpen ? '' : ' hidden'}>${kinds.map((k) => `<label><input type="checkbox" data-k="${hk(k)}"${filters.kinds.has(k) ? '' : ' checked'}>${h(k)}<span class="c">${count(k)}</span></label>`).join('')}</div></span>` : '';
-    t.innerHTML = `<input class="dv-q" placeholder="Find a table…" spellcheck="false" autocomplete="off" aria-label="Find a table">${set('Layout', choice('l', arrangement, LAYOUTS))}${set('Columns', choice('d', detail, COLUMNS))}${pick}`;
+    t.innerHTML = `<button class="dv-find" title="Find a table" aria-label="Find a table">${iconI('search')}</button><input class="dv-q" hidden placeholder="Find a table…" spellcheck="false" autocomplete="off" aria-label="Find a table">${set('Layout', choice('l', arrangement, LAYOUTS))}${set('Columns', choice('d', detail, COLUMNS))}${pick}`;
     const open = t.querySelector('.dv-pick');
     if (open) open.onclick = () => { if (menuOpen) { closeMenu(); return; } menuOpen = true; open.setAttribute('aria-expanded', 'true'); t.querySelector('.dv-menu').hidden = false; };
     t.querySelectorAll('[data-k]').forEach((b) => b.onchange = () => {
@@ -410,10 +404,13 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       renderGroup(state.group);
       root.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus(); // the bar is new here too
     });
-    const redraw = (button) => { renderGroup(state.group, state.entity); root.querySelector(button)?.focus(); }; // the bar is new: the focus goes back where it was
-    t.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { detail = b.dataset.d; SC.store.set('data.detail', detail); redraw(`[data-d="${detail}"]`); });
-    t.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { arrangement = b.dataset.l; SC.store.set('data.layout', arrangement); redraw(`[data-l="${arrangement}"]`); });
-    const q = t.querySelector('.dv-q');
+    const redraw = (button, focus) => { renderGroup(state.group, focus); root.querySelector(button)?.focus(); }; // the bar is new: the focus goes back where it was
+    t.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { detail = b.dataset.d; SC.store.set('data.detail', detail); redraw(`[data-d="${detail}"]`, state.entity); });
+    t.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { arrangement = b.dataset.l; SC.store.set('data.layout', arrangement); redraw(`[data-l="${arrangement}"]`); }); // a new arrangement shows whole, even with a table selected
+    // the search is a button until it is needed, and one again when it is left
+    const q = t.querySelector('.dv-q'), find = t.querySelector('.dv-find');
+    find.onclick = () => { find.hidden = true; q.hidden = false; q.focus(); };
+    q.onblur = () => { q.hidden = true; q.value = ''; find.hidden = false; };
     q.onkeydown = (ev) => {
       if (ev.key !== 'Enter') return;
       const w = q.value.trim().toLowerCase();
@@ -421,6 +418,7 @@ body:not(.no-panel) #dv-bar { right: calc(var(--panel-w) + 32px); }
       const all = E.entities.filter((e) => e.label.toLowerCase().includes(w) || e.id.toLowerCase().includes(w));
       const hit = all.find((e) => e.group === state.group && shown(e)) || all.find(shown) || all[0];
       if (!hit) { q.classList.add('miss'); setTimeout(() => q.classList.remove('miss'), 600); return; }
+      q.blur();
       // a table whose kind is hidden is still found: its kind comes back on, so the menu shows why it appeared
       if (!shown(hit)) { filters.kinds.delete(hit.kind); SC.store.set('data.kinds', [...filters.kinds]); }
       if (hit.group !== state.group) openData({ entity: hit.id });
@@ -525,7 +523,7 @@ ${sec('Groups', `<div class="list">${model.groups.map((g) => `<a class="row" dat
     root.classList.add('open'); btn?.classList.add('on');
     SC.closeMenus?.();
     root.classList.toggle('lv-group', state.level === 'group');
-    renderCrumbs();
+    renderTitle();
     writeHash({ replace: !push }); // opened from the address bar: put the place it really shows back there
     if (state.entity) showEntity(state.entity); else showDatabase();
     if (state.level === 'overview') { renderTools(); await renderOverview(); } else await renderGroup(state.group, state.entity);
